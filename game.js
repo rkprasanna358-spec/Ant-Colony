@@ -46,8 +46,8 @@
     endReason: "",
     elapsed: 0,
     day: 1,
-    food: 16,
-    wall: 20,
+    food: levelConfigs[1].startingFood,
+    wall: levelConfigs[1].startingWall,
     guard: 0,
     lastFrame: 0,
     toastUntil: 0,
@@ -173,7 +173,10 @@
     document.getElementById("build-rate").textContent = `+${Math.round(counts.build * 3 * rateScale)} nest / ${unit}`;
     document.getElementById("defend-rate").textContent = `+${counts.defend * 2} guard / ${unit}`;
     document.getElementById("cycle-label").textContent = state.level === 2 ? "WAVE" : "CYCLE";
-    document.getElementById("day-count").textContent = String(state.level === 2 ? state.wavesSurvived : state.day);
+    const displayedCycle = state.level === 2
+      ? Math.min(state.wavesSurvived + 1, config.hazards.length)
+      : state.day;
+    document.getElementById("day-count").textContent = String(displayedCycle);
     syncWorkObjectStates(counts);
     updateTutorial(counts);
   }
@@ -247,7 +250,7 @@
             ? state.elapsed === 0
               ? "Balance the crews, then start. Each wave attacks a different route."
               : "Paused. Reassign workers if needed, then resume."
-            : `Wave ${state.wavesSurvived + 1}: ${currentWave.name} are approaching.`);
+            : `Wave ${state.wavesSurvived + 1} incoming: ${currentWave.name}.`);
       nextButton.hidden = true;
       if (!state.ended) {
         startButton.disabled = !rolesReady;
@@ -258,7 +261,7 @@
             : 'Start Level 2 <span aria-hidden="true">→</span>';
       }
     }
-    updateLevelHud(counts, assignedRoles);
+    updateLevelHud(counts);
   }
 
   function updateLevelHud(counts) {
@@ -538,10 +541,10 @@
       const active = state.started && index === state.wavesSurvived;
       const points = hazard.route;
       ctx.save();
-      ctx.globalAlpha = active ? .92 : .42;
+      ctx.globalAlpha = active ? .98 : .78;
       ctx.strokeStyle = hazard.color;
       ctx.fillStyle = hazard.color;
-      ctx.lineWidth = active ? 4 : 2;
+      ctx.lineWidth = active ? 5 : 3;
       ctx.setLineDash(active ? [9, 5] : [5, 7]);
       ctx.beginPath();
       ctx.moveTo(points[0][0], points[0][1]);
@@ -563,21 +566,27 @@
       ctx.beginPath();
       ctx.arc(startX, startY, active ? 11 : 9, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#fff4db";
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.fillStyle = "#fff8ed";
       ctx.font = "700 10px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(index + 1), startX, startY);
 
-      const labelX = startX > 700 ? startX - 14 : startX + 14;
-      ctx.fillStyle = "#fff8ed";
+      const label = hazard.name.toUpperCase();
       ctx.font = "700 9px Arial, sans-serif";
-      ctx.textAlign = startX > 700 ? "right" : "left";
+      const labelWidth = ctx.measureText(label).width + 12;
+      const labelX = startX > 700 ? startX - labelWidth - 11 : startX + 11;
+      const labelY = startY - 25;
+      ctx.fillStyle = "rgba(49, 42, 34, .82)";
+      roundRect(ctx, labelX, labelY - 10, labelWidth, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = "#fff8ed";
+      ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.shadowColor = "rgba(45, 37, 31, .75)";
-      ctx.shadowBlur = 4;
-      ctx.fillText(hazard.name.toUpperCase(), labelX, startY - 12);
-      ctx.shadowBlur = 0;
+      ctx.fillText(label, labelX + 6, labelY + 1);
 
       if (active) {
         const progress = (state.elapsed % config.waveInterval) / config.waveInterval;

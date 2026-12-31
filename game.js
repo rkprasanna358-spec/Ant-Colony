@@ -4,6 +4,9 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
   const startButton = document.getElementById("start-button");
+  const retryButton = document.getElementById("retry-button");
+  const CANVAS_WIDTH = 960;
+  const CANVAS_HEIGHT = 540;
   const assignments = { food: 4, build: 4, defend: 4 };
   const population = 12;
   const state = {
@@ -68,10 +71,7 @@
   });
 
   startButton.addEventListener("click", () => {
-    if (state.ended) {
-      resetGame();
-      return;
-    }
+    if (state.ended) return;
     state.started = !state.started;
     startButton.innerHTML = state.started
       ? 'Pause the watch <span aria-hidden="true">Ⅱ</span>'
@@ -89,6 +89,7 @@
     state.wall = 20;
     state.guard = 0;
     state.raiderPulse = 0;
+    startButton.disabled = false;
     assignments.food = 4;
     assignments.build = 4;
     assignments.defend = 4;
@@ -137,10 +138,12 @@
   }
 
   function drawScene(timestamp) {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = 1200;
+    const h = 700;
     const time = timestamp / 1000;
     ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
 
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#bed1a0");
@@ -294,6 +297,7 @@
       ctx.fillText(state.day > 3 ? "Three raids turned back. Your people are safe." : "The settlers need more food and a stronger wall.", 600, 319);
       ctx.fillText("Choose Start again to try another strategy.", 600, 344);
     }
+    ctx.restore();
   }
 
   function roundRect(context, x, y, width, height, radius) {
@@ -324,7 +328,8 @@
       if (state.day >= 4) {
         state.ended = true;
         state.started = false;
-        startButton.innerHTML = 'Play again <span aria-hidden="true">↻</span>';
+        startButton.textContent = "Watch finished";
+        startButton.disabled = true;
         document.getElementById("season-label").textContent = "Hearthwood is safe";
       }
     }
@@ -332,11 +337,39 @@
     if (state.food <= 0 && !state.ended) {
       state.ended = true;
       state.started = false;
-      startButton.innerHTML = 'Try again <span aria-hidden="true">↻</span>';
+      startButton.textContent = "Watch finished";
+      startButton.disabled = true;
       document.getElementById("season-label").textContent = "The stores ran empty";
       showToast("The camp ran out of food.", 3000);
     }
   }
+
+  function pointerToCanvas(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * CANVAS_WIDTH / bounds.width,
+      y: (event.clientY - bounds.top) * CANVAS_HEIGHT / bounds.height
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (state.ended) return;
+    const point = pointerToCanvas(event);
+    const task = point.x < CANVAS_WIDTH / 3
+      ? "food"
+      : point.x < CANVAS_WIDTH * 2 / 3
+        ? "build"
+        : "defend";
+    const donor = Object.keys(assignments)
+      .filter((name) => name !== task && assignments[name] > 0)
+      .sort((a, b) => assignments[b] - assignments[a])[0];
+    if (!donor) return;
+    assignments[donor]--;
+    assignments[task]++;
+    updateHud();
+    const labels = { food: "forage", build: "build", defend: "stand guard" };
+    showToast(`One settler reassigned to ${labels[task]}.`, 1500);
+  });
 
   function frame(timestamp) {
     const delta = state.lastFrame ? Math.min((timestamp - state.lastFrame) / 1000, .1) : 0;
@@ -348,6 +381,10 @@
     }
     requestAnimationFrame(frame);
   }
+
+  canvas.width = CANVAS_WIDTH;
+  canvas.height = CANVAS_HEIGHT;
+  retryButton.addEventListener("click", resetGame);
 
   updateHud();
   requestAnimationFrame(frame);

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17251e">
+  <title>Hearthwood — Hold the Clearing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Hearthwood home">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span><strong>HEARTHWOOD</strong><small>THE LAST CLEARING</small></span>
+      </a>
+      <div class="season"><span class="season-dot"></span><span id="season-label">A quiet morning</span></div>
+      <button class="start-button" id="start-button" type="button">Start the watch <span aria-hidden="true">→</span></button>
+    </header>
+
+    <section class="scene" aria-label="Settlement strategy game">
+      <canvas id="game-canvas" width="1200" height="700" aria-label="Illustrated view of your settlement"></canvas>
+      <div class="scene-caption"><span class="caption-line"></span><span>THE BRAMBLEWOOD FRONTIER</span></div>
+      <div class="day-badge"><span class="day-icon" aria-hidden="true">☼</span><span>DAY <strong id="day-count">1</strong></span></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="command-deck" aria-label="Settlement management">
+      <div class="deck-heading">
+        <div><span class="eyebrow">YOUR SETTLERS</span><h1>Give everyone a purpose.</h1></div>
+        <div class="population"><span class="population-icon" aria-hidden="true">♟</span><span><strong id="assigned-count">0</strong><small> / 12 assigned</small></span></div>
+      </div>
+      <div class="assignments">
+        <article class="assignment food">
+          <div class="task-icon" aria-hidden="true">⌁</div>
+          <div class="task-copy"><h2>Forage</h2><p>Gather wild berries</p><span class="task-rate" id="food-rate">+0 food / day</span></div>
+          <div class="stepper" aria-label="Forager assignment"><button type="button" data-task="food" data-change="-1" aria-label="Remove forager">−</button><output id="food-count">0</output><button type="button" data-task="food" data-change="1" aria-label="Add forager">+</button></div>
+        </article>
+        <article class="assignment build">
+          <div class="task-icon" aria-hidden="true">⌂</div>
+          <div class="task-copy"><h2>Build</h2><p>Raise the palisade</p><span class="task-rate" id="build-rate">+0 wall / day</span></div>
+          <div class="stepper" aria-label="Builder assignment"><button type="button" data-task="build" data-change="-1" aria-label="Remove builder">−</button><output id="build-count">0</output><button type="button" data-task="build" data-change="1" aria-label="Add builder">+</button></div>
+        </article>
+        <article class="assignment defend">
+          <div class="task-icon" aria-hidden="true">⬡</div>
+          <div class="task-copy"><h2>Stand guard</h2><p>Train the watch</p><span class="task-rate" id="defend-rate">+0 guard / day</span></div>
+          <div class="stepper" aria-label="Guard assignment"><button type="button" data-task="defend" data-change="-1" aria-label="Remove guard">−</button><output id="defend-count">0</output><button type="button" data-task="defend" data-change="1" aria-label="Add guard">+</button></div>
+        </article>
+      </div>
+      <footer class="deck-footer">
+        <span><i class="legend-dot berry"></i>Gather food to feed the camp</span>
+        <span><i class="legend-dot timber"></i>Build walls before the raiders come</span>
+        <span class="hint">Survive three raids to protect Hearthwood.</span>
+      </footer>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

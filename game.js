@@ -163,7 +163,7 @@
     });
     document.getElementById("first-hint").hidden = state.levelComplete || counts.food > 0;
     document.getElementById("tutorial-message").textContent = state.levelComplete
-      ? "Level 1 complete. Your colony can start a cycle."
+      ? "Level 1 complete: food, construction, and defense each have a worker."
       : next.task === "food"
         ? "Step 1: Send your first ant to gather berries."
         : next.task === "build"
@@ -196,16 +196,25 @@
   });
 
   window.addEventListener("keydown", (event) => {
-    const task = keyBindings[event.key];
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "r") {
+      event.preventDefault();
+      if (event.repeat || heldInputs.has(key)) return;
+      heldInputs.add(key);
+      resetGame();
+      return;
+    }
+    const task = keyBindings[key];
     if (!task) return;
     event.preventDefault();
-    if (event.repeat || heldInputs.has(event.key)) return;
-    heldInputs.add(event.key);
+    if (event.repeat || heldInputs.has(key)) return;
+    heldInputs.add(key);
     queueTaskAction(task, 1);
   });
 
   window.addEventListener("keyup", (event) => {
-    heldInputs.delete(event.key);
+    heldInputs.delete(event.key.toLowerCase());
   });
 
   window.addEventListener("blur", () => {
@@ -228,11 +237,13 @@
     state.levelElapsed = 0;
     state.levelComplete = false;
     state.elapsed = 0;
+    state.lastFrame = 0;
     state.day = 1;
     state.food = 16;
     state.wall = 20;
     state.guard = 0;
     state.raiderPulse = 0;
+    state.toastUntil = 0;
     pendingTaskActions.length = 0;
     hoveredWorkObjectId = null;
     workObjects.forEach((workObject) => {

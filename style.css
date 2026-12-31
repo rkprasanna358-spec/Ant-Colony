@@ -91,6 +91,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; 
 .tutorial-steps li.complete .step-number { background: #cbd9bf; color: #426246; }
 .step-check { margin-left: auto; color: #52744f; font-size: 12px; }
 .tutorial-steps li.complete .step-check::before { content: "✓"; }
+.level-rule { margin: 9px 0 0; color: #737d6c; font-size: 8px; }
 .first-hint { display: inline-block; margin: 10px 0 0; padding: 6px 9px; border-radius: 6px; background: #fff1cd; color: #755a27; font-size: 9px; font-weight: 600; }
 .first-hint[hidden] { display: none; }
 .deck-heading { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 17px; }

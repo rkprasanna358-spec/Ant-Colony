@@ -134,6 +134,8 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
 .key-bindings { color: #687365; }
 .key-bindings kbd { min-width: 15px; padding: 2px 4px; border: 1px solid #dfe3d8; border-radius: 4px; background: #fcfbf7; color: #3e573e; font: 700 8px "DM Sans", sans-serif; text-align: center; }
 .deck-footer .hint { color: #858b7f; text-align: right; }
+.worker-selection { color: #6a674c; font-weight: 700; }
+.worker-selection[hidden] { display: none; }
 
 @media (max-width: 760px) {
   body { padding: 10px; }

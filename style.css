@@ -99,6 +99,8 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
 
 .assignments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
 .assignment { min-width: 0; min-height: 89px; display: flex; align-items: center; gap: 11px; padding: 13px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfbf7; }
+.assignment[data-state="selected"] { border-color: #d1ae58; background: #fffaf0; }
+.assignment[data-state="completed"] { border-color: #b7cfaa; background: #f5f9ef; }
 .task-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; font-size: 21px; }
 .food .task-icon { background: #fce8e2; color: #c5483d; }
 .build .task-icon { background: #f7ebd1; color: #a8732f; }

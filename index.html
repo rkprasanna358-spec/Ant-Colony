@@ -40,31 +40,31 @@
           <li id="tutorial-build"><span class="step-number">2</span><span>Build the nest</span><span class="step-check" aria-hidden="true"></span></li>
           <li id="tutorial-defend"><span class="step-number">3</span><span>Guard the entrance</span><span class="step-check" aria-hidden="true"></span></li>
         </ol>
-        <p class="first-hint" id="first-hint">Hint: Try the left berry patch or the Forage + button.</p>
+        <p class="first-hint" id="first-hint">Hint: Tap the outlined berry patch or use Forage +.</p>
       </section>
       <div class="deck-heading">
         <div><span class="eyebrow">YOUR WORKERS</span><h2>Assign the colony.</h2></div>
         <div class="population"><span class="population-icon" aria-hidden="true">🐜</span><span><strong id="assigned-count">0</strong><small> / 12 assigned</small></span></div>
       </div>
       <div class="assignments">
-        <article class="assignment food">
+        <article class="assignment food" data-task-object="food" data-state="idle">
           <div class="task-icon" aria-hidden="true">●</div>
           <div class="task-copy"><h2>Forage</h2><p>Gather berries</p><span class="task-rate" id="food-rate">+0 food / cycle</span></div>
           <div class="stepper" aria-label="Forager assignment"><button type="button" data-task="food" data-change="-1" aria-label="Remove forager">−</button><output id="food-count">0</output><button type="button" data-task="food" data-change="1" aria-label="Add forager">+</button></div>
         </article>
-        <article class="assignment build">
+        <article class="assignment build" data-task-object="build" data-state="idle">
           <div class="task-icon" aria-hidden="true">▰</div>
           <div class="task-copy"><h2>Construct</h2><p>Shape the tunnels</p><span class="task-rate" id="build-rate">+0 nest / cycle</span></div>
           <div class="stepper" aria-label="Builder assignment"><button type="button" data-task="build" data-change="-1" aria-label="Remove builder">−</button><output id="build-count">0</output><button type="button" data-task="build" data-change="1" aria-label="Add builder">+</button></div>
         </article>
-        <article class="assignment defend">
+        <article class="assignment defend" data-task-object="defend" data-state="idle">
           <div class="task-icon" aria-hidden="true">⬟</div>
           <div class="task-copy"><h2>Defend</h2><p>Watch the entrance</p><span class="task-rate" id="defend-rate">+0 guard / cycle</span></div>
           <div class="stepper" aria-label="Guard assignment"><button type="button" data-task="defend" data-change="-1" aria-label="Remove guard">−</button><output id="defend-count">0</output><button type="button" data-task="defend" data-change="1" aria-label="Add guard">+</button></div>
         </article>
       </div>
       <footer class="deck-footer">
-        <span class="field-instructions">Tap the left / center / right work zone to reassign an ant, or use + / −.</span>
+        <span class="field-instructions">Hover to inspect, then click the berry patch, nest mouth, or lookout. + / − also works.</span>
         <span class="hint">Later hazards remain asleep until the tutorial is complete.</span>
       </footer>
     </section>

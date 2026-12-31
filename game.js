@@ -34,12 +34,54 @@
     soilSpecks.push({ x, y, radius: 1 + (state.random % 3), shade: state.random % 3 });
   }
 
+  const workObjects = [
+    {
+      id: "berry-patch",
+      task: "food",
+      position: { x: 178, y: 261 },
+      shape: { type: "ellipse", radiusX: 39, radiusY: 22 },
+      state: "idle",
+      resetValue: "idle"
+    },
+    {
+      id: "nest-mouth",
+      task: "build",
+      position: { x: 480, y: 251 },
+      shape: { type: "ellipse", radiusX: 38, radiusY: 20 },
+      state: "idle",
+      resetValue: "idle"
+    },
+    {
+      id: "lookout-stone",
+      task: "defend",
+      position: { x: 810, y: 260 },
+      shape: { type: "circle", radius: 24 },
+      state: "idle",
+      resetValue: "idle"
+    }
+  ];
+  let hoveredWorkObjectId = null;
+
   function showToast(message, duration) {
     state.toastMessage = message;
     state.toastUntil = performance.now() + duration;
     const toast = document.getElementById("toast");
     toast.textContent = message;
     toast.classList.add("visible");
+  }
+
+  function syncWorkObjectStates() {
+    workObjects.forEach((workObject) => {
+      if (assignments[workObject.task] > 0) {
+        workObject.state = "completed";
+      } else if (workObject.id === hoveredWorkObjectId) {
+        workObject.state = "selected";
+      } else {
+        workObject.state = workObject.resetValue;
+      }
+      const card = document.querySelector(`[data-task-object="${workObject.task}"]`);
+      card.dataset.state = workObject.state;
+    });
   }
 
   function updateHud() {
@@ -52,6 +94,7 @@
     document.getElementById("build-rate").textContent = `+${assignments.build * 3} nest / cycle`;
     document.getElementById("defend-rate").textContent = `+${assignments.defend * 2} guard / cycle`;
     document.getElementById("day-count").textContent = String(state.day);
+    syncWorkObjectStates();
     updateTutorial();
   }
 
@@ -122,6 +165,11 @@
     state.wall = 20;
     state.guard = 0;
     state.raiderPulse = 0;
+    hoveredWorkObjectId = null;
+    workObjects.forEach((workObject) => {
+      workObject.state = workObject.resetValue;
+    });
+    canvas.style.cursor = "default";
     startButton.disabled = false;
     assignments.food = 0;
     assignments.build = 0;
@@ -235,8 +283,58 @@
     ctx.fillText(label, x + 44, y + 29);
     ctx.fillStyle = "#818a78";
     ctx.font = "9px Arial, sans-serif";
-    ctx.fillText("TAP TO ASSIGN", x + 44, y + 43);
+    ctx.fillText("WORK OBJECT", x + 44, y + 43);
     ctx.restore();
+  }
+
+  function drawWorkObjectState(workObject) {
+    const shape = workObject.shape;
+    const position = workObject.position;
+    const radiusX = shape.type === "circle" ? shape.radius : shape.radiusX;
+    const radiusY = shape.type === "circle" ? shape.radius : shape.radiusY;
+    const style = {
+      idle: { color: "rgba(255, 242, 177, .9)", width: 1.5, dash: [5, 4], fill: "rgba(255, 242, 177, .05)" },
+      selected: { color: "#ffcb5b", width: 3.5, dash: [], fill: "rgba(255, 203, 91, .15)" },
+      completed: { color: "#68d391", width: 3, dash: [], fill: "rgba(104, 211, 145, .13)" }
+    }[workObject.state];
+
+    ctx.save();
+    ctx.strokeStyle = style.color;
+    ctx.fillStyle = style.fill;
+    ctx.lineWidth = style.width;
+    ctx.setLineDash(style.dash);
+    if (workObject.state === "selected") {
+      ctx.shadowColor = "rgba(255, 203, 91, .8)";
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.ellipse(position.x, position.y, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (workObject.state === "completed") {
+      const badgeX = position.x + radiusX * .68;
+      const badgeY = position.y - radiusY * .68;
+      ctx.fillStyle = "#68d391";
+      ctx.beginPath(); ctx.arc(badgeX, badgeY, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#23462e";
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(badgeX - 3, badgeY); ctx.lineTo(badgeX - 1, badgeY + 2.5); ctx.lineTo(badgeX + 3.5, badgeY - 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function containsPoint(workObject, point) {
+    const dx = point.x - workObject.position.x;
+    const dy = point.y - workObject.position.y;
+    if (workObject.shape.type === "circle") {
+      return dx * dx + dy * dy <= workObject.shape.radius * workObject.shape.radius;
+    }
+    return (dx * dx) / (workObject.shape.radiusX * workObject.shape.radiusX)
+      + (dy * dy) / (workObject.shape.radiusY * workObject.shape.radiusY) <= 1;
   }
 
   function drawScene(timestamp) {
@@ -373,6 +471,7 @@
     ctx.fillStyle = "#e5efd7";
     ctx.beginPath(); ctx.moveTo(810, 249); ctx.lineTo(818, 253); ctx.lineTo(817, 263); ctx.lineTo(810, 269); ctx.lineTo(803, 263); ctx.lineTo(802, 253); ctx.closePath(); ctx.fill();
 
+    workObjects.forEach(drawWorkObjectState);
     drawStation(160, "FORAGE", "#c64d3e", "food");
     drawStation(480, "BUILD", "#b98135", "build");
     drawStation(800, "DEFEND", "#4d784c", "defend");
@@ -476,11 +575,11 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (state.ended) return;
     const point = pointerToCanvas(event);
-    const task = point.x < CANVAS_WIDTH / 3
-      ? "food"
-      : point.x < CANVAS_WIDTH * 2 / 3
-        ? "build"
-        : "defend";
+    const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
+    if (!workObject) return;
+    hoveredWorkObjectId = workObject.id;
+    syncWorkObjectStates();
+    const task = workObject.task;
     const assigned = assignments.food + assignments.build + assignments.defend;
     if (assigned < population) {
       assignments[task]++;
@@ -495,6 +594,22 @@
     updateHud();
     const labels = { food: "forage", build: "construction", defend: "defense" };
     showToast(`One ant reassigned to ${labels[task]}.`, 1500);
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    const point = pointerToCanvas(event);
+    const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
+    const nextHoveredId = workObject ? workObject.id : null;
+    if (nextHoveredId === hoveredWorkObjectId) return;
+    hoveredWorkObjectId = nextHoveredId;
+    canvas.style.cursor = workObject ? "pointer" : "default";
+    syncWorkObjectStates();
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    hoveredWorkObjectId = null;
+    canvas.style.cursor = "default";
+    syncWorkObjectStates();
   });
 
   function frame(timestamp) {

@@ -113,9 +113,11 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
 .stepper button { width: 24px; height: 25px; padding: 0; border: 1px solid #e8e5db; border-radius: 6px; background: white; color: #667269; font-size: 15px; cursor: pointer; }
 .stepper button:hover { border-color: #b9c5b4; background: #f4f6ef; }
 .stepper output { min-width: 12px; color: #39483c; font-size: 11px; font-weight: 700; text-align: center; }
-.deck-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; color: #96988e; font-size: 8px; }
+.deck-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 13px; color: #96988e; font-size: 8px; }
 .deck-footer > span { display: flex; align-items: center; gap: 6px; }
 .field-instructions { color: #596852; font-weight: 600; }
+.key-bindings { color: #687365; }
+.key-bindings kbd { min-width: 15px; padding: 2px 4px; border: 1px solid #dfe3d8; border-radius: 4px; background: #fcfbf7; color: #3e573e; font: 700 8px "DM Sans", sans-serif; text-align: center; }
 .deck-footer .hint { color: #858b7f; text-align: right; }
 
 @media (max-width: 760px) {
@@ -141,7 +143,7 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
   .task-icon { flex-basis: 30px; width: 30px; height: 30px; }
   .task-copy { width: calc(100% - 39px); flex: 1 1 calc(100% - 39px); }
   .stepper { margin-left: 37px; }
-  .deck-footer { flex-wrap: wrap; gap: 8px 13px; font-size: 7px; }
+  .deck-footer { gap: 8px 13px; font-size: 7px; }
   .deck-footer > span { width: 100%; }
   .deck-footer .hint { text-align: left; }
 }

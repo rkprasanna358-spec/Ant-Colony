@@ -5,19 +5,45 @@
   const ctx = canvas.getContext("2d");
   const startButton = document.getElementById("start-button");
   const retryButton = document.getElementById("retry-button");
+  const nextButton = document.getElementById("next-button");
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
-  const population = 12;
+  const levelConfigs = {
+    1: {
+      label: "Colony tutorial",
+      population: 12,
+      startingFood: 16,
+      startingWall: 20,
+      waveInterval: 20,
+      hazards: []
+    },
+    2: {
+      label: "Competing hazards",
+      population: 12,
+      startingFood: 48,
+      startingWall: 30,
+      waveInterval: 12,
+      hazards: [
+        { name: "Berry skimmers", pressure: 16, foodPressure: 15, damageScale: 1, color: "#d54f43", route: [[34, 294], [98, 280], [178, 261]] },
+        { name: "Tunnel gnawers", pressure: 22, foodPressure: 0, damageScale: .95, color: "#d58b39", route: [[927, 465], [775, 408], [615, 355]] },
+        { name: "Lookout swarm", pressure: 28, foodPressure: 0, damageScale: .9, color: "#9b5b83", route: [[927, 211], [867, 236], [810, 260]] }
+      ]
+    }
+  };
+  const population = levelConfigs[1].population;
   const workers = Array.from({ length: population }, (_, id) => ({ id, task: null }));
   const keyBindings = { "1": "food", "2": "build", "3": "defend" };
   const taskLabels = { food: "forage", build: "construction", defend: "defense" };
   const heldInputs = new Set();
   const pendingTaskActions = [];
   const state = {
+    level: 1,
     started: false,
     ended: false,
     levelElapsed: 0,
     levelComplete: false,
+    wavesSurvived: 0,
+    endReason: "",
     elapsed: 0,
     day: 1,
     food: 16,
@@ -29,6 +55,10 @@
     raiderPulse: 0,
     random: 8128
   };
+
+  function getLevelConfig() {
+    return levelConfigs[state.level];
+  }
 
   const soilSpecks = [];
   for (let i = 0; i < 150; i++) {

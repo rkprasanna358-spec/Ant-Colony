@@ -55,9 +55,13 @@ button { font: inherit; }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .retry-button { border: 1px solid #dfe3d8; border-radius: 8px; padding: 10px 13px; background: transparent; color: #62705f; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s; }
 .retry-button:hover { border-color: #b9c5b4; background: #f1f3eb; }
+.next-button { border: 1px solid #bfd0b5; border-radius: 8px; padding: 10px 13px; background: #eef4e8; color: #436243; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s; }
+.next-button:hover { border-color: #a7be99; background: #e3eddc; }
+.next-button[hidden] { display: none; }
+.next-button span { padding-left: 5px; font-size: 14px; }
 .start-button { border: 0; border-radius: 8px; padding: 11px 15px; background: var(--green); color: white; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .2s, transform .2s; }
 .start-button:hover { transform: translateY(-1px); background: #294a35; }
-.start-button:focus-visible, .retry-button:focus-visible, .stepper button:focus-visible { outline: 3px solid #d5ab55; outline-offset: 3px; }
+.start-button:focus-visible, .retry-button:focus-visible, .next-button:focus-visible, .stepper button:focus-visible { outline: 3px solid #d5ab55; outline-offset: 3px; }
 .start-button:disabled { opacity: .6; cursor: not-allowed; transform: none; }
 .start-button span { padding-left: 9px; font-size: 15px; }
 
@@ -134,6 +138,7 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
   .season { display: none; }
   .header-actions { gap: 6px; }
   .retry-button { padding: 8px 9px; font-size: 10px; }
+  .next-button { padding: 8px 9px; font-size: 10px; }
   .start-button { padding: 9px 11px; font-size: 10px; }
   .scene-caption { bottom: 10px; left: 12px; font-size: 6px; }
   .day-badge { top: 9px; right: 9px; padding: 5px 8px; font-size: 7px; }
@@ -163,6 +168,7 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
   .brand small { display: none; }
   .header-actions { gap: 4px; }
   .retry-button { padding: 8px; }
+  .next-button { padding: 8px; font-size: 9px; }
   .start-button { padding: 8px; font-size: 9px; }
   .assignment { justify-content: center; }
   .task-copy { flex-basis: 100%; text-align: center; }

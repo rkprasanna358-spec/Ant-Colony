@@ -265,6 +265,10 @@
 
   function updateLevelHud(counts) {
     const assignedRoles = ["food", "build", "defend"].filter((task) => counts[task] > 0).length;
+    const resourceHud = document.getElementById("resource-hud");
+    resourceHud.hidden = state.level !== 2;
+    document.getElementById("food-stock").textContent = String(Math.max(0, Math.floor(state.food)));
+    document.getElementById("nest-stock").textContent = String(Math.max(0, Math.floor(state.wall)));
     const progress = state.level === 1
       ? `${state.levelComplete ? 3 : assignedRoles} / 3 roles`
       : `${state.wavesSurvived} / ${getLevelConfig().hazards.length} waves`;

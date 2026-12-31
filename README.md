@@ -17,12 +17,12 @@ No browser console errors were observed. Level 1 is untimed; Retry and `R` provi
 
 ## Level 2 hazard challenge
 
-Level 2 has a separate setup with 12 workers, food and wall stores, and three 12-second hazard waves. The arena draws three colored attack routes: Berry skimmers threaten food, Tunnel gnawers pressure the nest, and a Lookout swarm approaches the entrance. Assign at least one worker to each crew to start, then rebalance with the existing pointer controls or keys `1`, `2`, and `3`. Retry or `R` resets the current level.
+Level 2 has a separate setup with 12 workers, live food and nest-stock readouts, and three 12-second hazard waves. The arena draws three colored attack routes: Berry skimmers threaten food, Tunnel gnawers pressure the nest, and a Lookout swarm approaches the entrance. Assign at least one worker to each crew to start, then rebalance with the existing pointer controls or keys `1`, `2`, and `3`. Retry or `R` resets the current level.
 
 | Check | Input | Observed result |
 | --- | --- | --- |
 | Next-level transition | Complete Level 1 with the three target clicks above, then click Next | Level 2 opens with 0 / 3 waves, zero assigned workers, Start disabled, and the three hazard routes/steps visible. |
 | Transient-state reset | Assign one worker to each crew, then press `R` | Level 2 remains selected; all counts and wave progress return to zero, timer resets to 00:00, and Start is disabled. |
-| Level 2 win | Assign four workers per crew with `1` x4, `2` x4, `3` x4; click Start and wait for the three waves | Progress reaches 3 / 3 waves; the success reason appears; all three crews remain at four workers; Start is disabled. |
+| Level 2 win | Assign four workers per crew with `1` x4, `2` x4, `3` x4; click Start and wait for the three waves | Progress reaches 3 / 3 waves; the success reason appears; all three crews remain at four workers; Start is disabled; timer freezes at 00:36. |
 
-The Level 2 playthrough completed without browser console errors. A fresh page load still opens Level 1 with its original 12 unassigned workers, 0 / 3 role progress, first hint visible, and Next hidden.
+The Level 2 playthrough completed without browser console errors. A fresh page load at 1280 x 900 and 360 x 900 still opens Level 1 with its original 12 unassigned workers, 0 / 3 role progress, first hint visible, and Next hidden.

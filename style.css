@@ -72,9 +72,26 @@ canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; 
 .toast.visible { transform: translate(-50%, 0); opacity: 1; }
 
 .command-deck { padding: 24px 29px 14px; }
+.tutorial { margin-bottom: 20px; padding: 15px 17px 13px; border: 1px solid #e2e7d9; border-radius: 11px; background: #f0f3e9; }
+.tutorial-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.tutorial-heading h1 { margin-top: 4px; font-size: 18px; }
+.tutorial-progress { padding: 6px 9px; border: 1px solid #dfe5d6; border-radius: 7px; background: #fbfcf8; color: #53694f; font-size: 10px; white-space: nowrap; }
+.tutorial-message { margin: 8px 0 11px; color: #677365; font-size: 10px; }
+.tutorial-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tutorial-steps li { min-width: 0; display: flex; align-items: center; gap: 7px; padding: 8px 9px; border: 1px solid #e5e8df; border-radius: 7px; background: #fafbf7; color: #848b7d; font-size: 9px; }
+.tutorial-steps li.current { border-color: #b7cba8; background: #fff; color: #394b39; font-weight: 700; }
+.tutorial-steps li.complete { border-color: #c8d8ba; background: #e6eddf; color: #486447; }
+.step-number { flex: 0 0 18px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #e9ece3; color: #737d6d; font-size: 9px; font-weight: 700; }
+.tutorial-steps li.current .step-number { background: #426246; color: white; }
+.tutorial-steps li.complete .step-number { background: #cbd9bf; color: #426246; }
+.step-check { margin-left: auto; color: #52744f; font-size: 12px; }
+.tutorial-steps li.complete .step-check::before { content: "✓"; }
+.first-hint { display: inline-block; margin: 10px 0 0; padding: 6px 9px; border-radius: 6px; background: #fff1cd; color: #755a27; font-size: 9px; font-weight: 600; }
+.first-hint[hidden] { display: none; }
 .deck-heading { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 17px; }
 .eyebrow { color: #8c9387; font-size: 8px; font-weight: 700; letter-spacing: 1.55px; }
 h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-spacing: -.3px; }
+.deck-heading h2 { margin: 5px 0 0; color: var(--ink); font: 600 17px "Playfair Display", Georgia, serif; letter-spacing: -.2px; }
 .population { display: flex; align-items: center; gap: 9px; padding-bottom: 2px; color: #667366; }
 .population-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #eef0e7; color: #61765e; font-size: 15px; }
 .population strong { font-size: 13px; }
@@ -83,9 +100,9 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
 .assignments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
 .assignment { min-width: 0; min-height: 89px; display: flex; align-items: center; gap: 11px; padding: 13px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfbf7; }
 .task-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; font-size: 21px; }
-.food .task-icon { background: #f7eedc; color: #b1833f; }
-.build .task-icon { background: #eee9df; color: #847052; }
-.defend .task-icon { background: #e8eee8; color: #55795a; }
+.food .task-icon { background: #fce8e2; color: #c5483d; }
+.build .task-icon { background: #f7ebd1; color: #a8732f; }
+.defend .task-icon { background: #e2eee0; color: #487248; }
 .task-copy { min-width: 0; flex: 1; }
 .task-copy h2 { overflow: hidden; margin: 0 0 3px; color: #344137; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .task-copy p { overflow: hidden; margin: 0; color: #90948a; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
@@ -112,6 +129,11 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
   .day-badge { top: 9px; right: 9px; padding: 5px 8px; font-size: 7px; }
   .command-deck { padding: 18px 13px 12px; }
   h1 { font-size: 17px; }
+  .tutorial { margin-bottom: 16px; padding: 12px; }
+  .tutorial-heading h1 { font-size: 16px; }
+  .tutorial-steps { gap: 5px; }
+  .tutorial-steps li { flex-wrap: wrap; gap: 5px; padding: 7px; font-size: 8px; }
+  .step-number { flex-basis: 16px; width: 16px; height: 16px; }
   .assignments { gap: 7px; }
   .assignment { min-height: 104px; flex-wrap: wrap; gap: 7px; padding: 9px; }
   .task-icon { flex-basis: 30px; width: 30px; height: 30px; }

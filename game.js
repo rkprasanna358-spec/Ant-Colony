@@ -7,7 +7,7 @@
   const retryButton = document.getElementById("retry-button");
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
-  const assignments = { food: 4, build: 4, defend: 4 };
+  const assignments = { food: 0, build: 0, defend: 0 };
   const population = 12;
   const state = {
     started: false,
@@ -24,14 +24,14 @@
     random: 8128
   };
 
-  const trees = [];
-  for (let i = 0; i < 44; i++) {
+  const soilSpecks = [];
+  for (let i = 0; i < 150; i++) {
     state.random = (state.random * 1664525 + 1013904223) >>> 0;
-    const x = 25 + (state.random % 1150);
+    const x = state.random % CANVAS_WIDTH;
     state.random = (state.random * 1664525 + 1013904223) >>> 0;
-    const y = 55 + (state.random % 570);
+    const y = 275 + (state.random % 250);
     state.random = (state.random * 1664525 + 1013904223) >>> 0;
-    trees.push({ x, y, size: 19 + (state.random % 24), shade: state.random % 3 });
+    soilSpecks.push({ x, y, radius: 1 + (state.random % 3), shade: state.random % 3 });
   }
 
   function showToast(message, duration) {
@@ -48,10 +48,43 @@
     document.getElementById("food-count").textContent = String(assignments.food);
     document.getElementById("build-count").textContent = String(assignments.build);
     document.getElementById("defend-count").textContent = String(assignments.defend);
-    document.getElementById("food-rate").textContent = `+${assignments.food * 4} food / day`;
-    document.getElementById("build-rate").textContent = `+${assignments.build * 3} wall / day`;
-    document.getElementById("defend-rate").textContent = `+${assignments.defend * 2} guard / day`;
+    document.getElementById("food-rate").textContent = `+${assignments.food * 4} food / cycle`;
+    document.getElementById("build-rate").textContent = `+${assignments.build * 3} nest / cycle`;
+    document.getElementById("defend-rate").textContent = `+${assignments.defend * 2} guard / cycle`;
     document.getElementById("day-count").textContent = String(state.day);
+    updateTutorial();
+  }
+
+  function updateTutorial() {
+    const steps = [
+      { task: "food", element: "tutorial-food" },
+      { task: "build", element: "tutorial-build" },
+      { task: "defend", element: "tutorial-defend" }
+    ];
+    const completeCount = steps.filter(({ task }) => assignments[task] > 0).length;
+    const complete = completeCount === steps.length;
+    const next = steps.find(({ task }) => assignments[task] === 0);
+    document.getElementById("tutorial-progress").textContent = `${completeCount} / 3 roles`;
+    steps.forEach(({ task, element }) => {
+      const step = document.getElementById(element);
+      const done = assignments[task] > 0;
+      step.classList.toggle("complete", done);
+      step.classList.toggle("current", !done && next && next.task === task);
+    });
+    document.getElementById("first-hint").hidden = assignments.food > 0;
+    document.getElementById("tutorial-message").textContent = complete
+      ? "Colony balanced. Start the cycle when you are ready."
+      : next.task === "food"
+        ? "Step 1: Send your first ant to gather berries."
+        : next.task === "build"
+          ? "Step 2: Assign a builder to shape the underground nest."
+          : "Step 3: Post a guard at the entrance.";
+    if (!state.started && !state.ended) {
+      startButton.disabled = !complete;
+      startButton.innerHTML = complete
+        ? 'Start the colony <span aria-hidden="true">→</span>'
+        : 'Complete tutorial <span aria-hidden="true">→</span>';
+    }
   }
 
   document.querySelectorAll(".stepper button").forEach((button) => {
@@ -74,10 +107,10 @@
     if (state.ended) return;
     state.started = !state.started;
     startButton.innerHTML = state.started
-      ? 'Pause the watch <span aria-hidden="true">Ⅱ</span>'
-      : 'Resume the watch <span aria-hidden="true">→</span>';
-    document.getElementById("season-label").textContent = state.started ? "The watch is underway" : "The camp is taking a breather";
-    showToast(state.started ? "Your watch begins. Stay sharp." : "The camp pauses to catch its breath.", 2100);
+      ? 'Pause colony <span aria-hidden="true">Ⅱ</span>'
+      : 'Resume colony <span aria-hidden="true">→</span>';
+    document.getElementById("season-label").textContent = state.started ? "Colony cycle active" : "Colony cycle paused";
+    showToast(state.started ? "The colony is working together." : "The colony pauses to regroup.", 2100);
   });
 
   function resetGame() {
@@ -90,214 +123,302 @@
     state.guard = 0;
     state.raiderPulse = 0;
     startButton.disabled = false;
-    assignments.food = 4;
-    assignments.build = 4;
-    assignments.defend = 4;
-    startButton.innerHTML = 'Start the watch <span aria-hidden="true">→</span>';
-    document.getElementById("season-label").textContent = "A quiet morning";
+    assignments.food = 0;
+    assignments.build = 0;
+    assignments.defend = 0;
+    document.getElementById("season-label").textContent = "Colony tutorial";
     updateHud();
-    showToast("A new morning in Hearthwood.", 2000);
+    showToast("A new colony is ready to organize.", 2000);
   }
 
-  function drawTree(tree) {
-    const greens = ["#516f4a", "#607d50", "#466b4d"];
-    ctx.fillStyle = "rgba(40, 56, 37, .16)";
+  function drawAnt(x, y, role, phase) {
+    const bob = Math.sin(phase) * 1.4;
+    const colors = { food: "#c94e3d", build: "#d69a36", defend: "#51804d" };
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.fillStyle = "rgba(46, 35, 25, .17)";
     ctx.beginPath();
-    ctx.ellipse(tree.x + 5, tree.y + 13, tree.size * .72, tree.size * .32, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 8, 12, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#705c43";
-    ctx.fillRect(tree.x - 3, tree.y - 1, 6, tree.size * .82);
-    ctx.fillStyle = greens[tree.shade];
-    ctx.beginPath();
-    ctx.arc(tree.x, tree.y - 7, tree.size * .66, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(194, 203, 140, .22)";
-    ctx.beginPath();
-    ctx.arc(tree.x - tree.size * .19, tree.y - tree.size * .23, tree.size * .26, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
-  function drawWorker(x, y, color, stride) {
-    const bob = Math.sin(stride) * 2;
-    ctx.fillStyle = "rgba(44, 53, 38, .2)";
+    ctx.strokeStyle = "#39291e";
+    ctx.lineWidth = 1.7;
+    ctx.lineCap = "round";
+    for (let side = -1; side <= 1; side += 2) {
+      for (let leg = -1; leg <= 1; leg++) {
+        ctx.beginPath();
+        ctx.moveTo(leg * 2, 1);
+        ctx.lineTo(leg * 6 + side * 7, 5 + Math.abs(leg));
+        ctx.stroke();
+      }
+    }
+
+    ctx.fillStyle = "#b9683c";
+    ctx.beginPath(); ctx.ellipse(-6, 0, 7, 5, -.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#cc7b49";
+    ctx.beginPath(); ctx.ellipse(1, 0, 4, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#df945d";
+    ctx.beginPath(); ctx.arc(8, -1, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#4b3021";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(-6, 0, 7, 5, -.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(1, 0, 4, 4, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, -1, 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#fff0c8";
+    ctx.beginPath(); ctx.arc(10, -2, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#39291e";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(x, y + 9, 7, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y - 4 + bob, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#d8c49c";
-    ctx.fillRect(x - 3, y, 6, 8);
-    ctx.strokeStyle = "#534e3b";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 3);
-    ctx.lineTo(x + Math.sin(stride) * 2, y + 9);
+    ctx.moveTo(8, -5); ctx.quadraticCurveTo(10, -10, 14, -9);
+    ctx.moveTo(5, -5); ctx.quadraticCurveTo(5, -10, 8, -12);
     ctx.stroke();
+
+    if (role === "food") {
+      ctx.fillStyle = colors.food;
+      ctx.beginPath(); ctx.arc(15, -7, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#78934a";
+      ctx.beginPath(); ctx.ellipse(15, -10, 2, 1, -.4, 0, Math.PI * 2); ctx.fill();
+    } else if (role === "build") {
+      ctx.fillStyle = colors.build;
+      ctx.fillRect(-13, -9, 5, 5);
+      ctx.strokeStyle = "#fff0c7";
+      ctx.lineWidth = .8;
+      ctx.strokeRect(-13, -9, 5, 5);
+    } else if (role === "defend") {
+      ctx.fillStyle = colors.defend;
+      ctx.beginPath();
+      ctx.moveTo(15, -7); ctx.lineTo(19, -5); ctx.lineTo(18, 0); ctx.lineTo(15, 2); ctx.lineTo(12, 0); ctx.lineTo(11, -5);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStation(centerX, label, color, kind) {
+    const x = centerX - 81;
+    const y = 76;
+    ctx.save();
+    ctx.shadowColor = "rgba(48, 59, 41, .15)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = "#fffdf6";
+    roundRect(ctx, x, y, 162, 62, 11);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    roundRect(ctx, x, y, 162, 62, 11);
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x + 23, y + 31, 13, 0, Math.PI * 2); ctx.fill();
+    if (kind === "food") {
+      ctx.fillStyle = "#fff4df";
+      ctx.beginPath(); ctx.arc(x + 20, y + 31, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 27, y + 31, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#71914e";
+      ctx.fillRect(x + 21, y + 21, 7, 3);
+    } else if (kind === "build") {
+      ctx.fillStyle = "#fff4df";
+      ctx.fillRect(x + 15, y + 25, 7, 6);
+      ctx.fillRect(x + 24, y + 25, 7, 6);
+      ctx.fillRect(x + 19, y + 33, 7, 6);
+    } else {
+      ctx.fillStyle = "#fff4df";
+      ctx.beginPath();
+      ctx.moveTo(x + 23, y + 21); ctx.lineTo(x + 31, y + 25); ctx.lineTo(x + 29, y + 35);
+      ctx.lineTo(x + 23, y + 41); ctx.lineTo(x + 17, y + 35); ctx.lineTo(x + 15, y + 25);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#354534";
+    ctx.font = "700 10px Arial, sans-serif";
+    ctx.fillText(label, x + 44, y + 29);
+    ctx.fillStyle = "#818a78";
+    ctx.font = "9px Arial, sans-serif";
+    ctx.fillText("TAP TO ASSIGN", x + 44, y + 43);
+    ctx.restore();
   }
 
   function drawScene(timestamp) {
-    const w = 1200;
-    const h = 700;
+    const w = CANVAS_WIDTH;
+    const h = CANVAS_HEIGHT;
     const time = timestamp / 1000;
     ctx.clearRect(0, 0, w, h);
-    ctx.save();
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
 
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#bed1a0");
-    sky.addColorStop(.58, "#a9c18a");
-    sky.addColorStop(1, "#879f70");
+    const sky = ctx.createLinearGradient(0, 0, 0, 285);
+    sky.addColorStop(0, "#dce9c9");
+    sky.addColorStop(1, "#b8d09d");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = "rgba(246, 224, 159, .68)";
-    ctx.beginPath();
-    ctx.arc(962, 120, 45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255, 242, 195, .36)";
-    ctx.beginPath();
-    ctx.arc(962, 120, 62, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = "rgba(251, 225, 148, .72)";
+    ctx.beginPath(); ctx.arc(873, 48, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255, 244, 191, .3)";
+    ctx.beginPath(); ctx.arc(873, 48, 43, 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = "#78936b";
+    ctx.fillStyle = "#a8c18d";
     ctx.beginPath();
-    ctx.moveTo(0, 250); ctx.quadraticCurveTo(180, 95, 360, 250);
-    ctx.quadraticCurveTo(520, 120, 685, 258); ctx.quadraticCurveTo(870, 90, 1200, 245);
-    ctx.lineTo(1200, 390); ctx.lineTo(0, 390); ctx.fill();
-    ctx.fillStyle = "#8ea778";
+    ctx.moveTo(0, 223); ctx.quadraticCurveTo(135, 178, 260, 222);
+    ctx.quadraticCurveTo(420, 180, 565, 223); ctx.quadraticCurveTo(760, 174, 960, 222);
+    ctx.lineTo(960, 276); ctx.lineTo(0, 276); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#c6d9aa";
     ctx.beginPath();
-    ctx.moveTo(0, 310); ctx.quadraticCurveTo(280, 180, 500, 324);
-    ctx.quadraticCurveTo(790, 180, 1200, 315); ctx.lineTo(1200, 430); ctx.lineTo(0, 430); ctx.fill();
+    ctx.moveTo(0, 237); ctx.quadraticCurveTo(210, 200, 393, 240);
+    ctx.quadraticCurveTo(625, 203, 960, 242); ctx.lineTo(960, 272); ctx.lineTo(0, 272); ctx.closePath(); ctx.fill();
 
-    ctx.fillStyle = "#9cb77c";
-    ctx.fillRect(0, 360, w, h - 360);
-    ctx.fillStyle = "rgba(226, 209, 147, .48)";
+    for (let i = 0; i < 7; i++) {
+      const x = 42 + i * 141;
+      ctx.strokeStyle = "rgba(79, 116, 71, .58)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, 240);
+      ctx.quadraticCurveTo(x - 9, 205 - (i % 3) * 8, x + 4, 180 - (i % 2) * 12);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(95, 137, 77, .7)";
+      ctx.beginPath(); ctx.ellipse(x - 9, 203, 12, 5, -.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 8, 190, 11, 5, .5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const soil = ctx.createLinearGradient(0, 250, 0, h);
+    soil.addColorStop(0, "#b77e52");
+    soil.addColorStop(.38, "#98613e");
+    soil.addColorStop(1, "#71452f");
+    ctx.fillStyle = soil;
     ctx.beginPath();
-    ctx.moveTo(0, 700); ctx.lineTo(350, 700); ctx.quadraticCurveTo(545, 505, 785, 430);
-    ctx.quadraticCurveTo(963, 365, 1200, 391); ctx.lineTo(1200, 450);
-    ctx.quadraticCurveTo(944, 437, 806, 491); ctx.quadraticCurveTo(570, 566, 436, 700); ctx.fill();
+    ctx.moveTo(0, 246); ctx.quadraticCurveTo(230, 252, 390, 246);
+    ctx.quadraticCurveTo(560, 241, 712, 249); ctx.quadraticCurveTo(838, 255, 960, 244);
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
 
-    trees.filter((tree) => tree.y < 395).forEach(drawTree);
+    soilSpecks.forEach((speck) => {
+      const shades = ["rgba(228, 185, 133, .4)", "rgba(70, 43, 28, .18)", "rgba(238, 198, 145, .23)"];
+      ctx.fillStyle = shades[speck.shade];
+      ctx.beginPath(); ctx.arc(speck.x, speck.y, speck.radius, 0, Math.PI * 2); ctx.fill();
+    });
 
-    ctx.fillStyle = "rgba(50, 59, 39, .18)";
-    ctx.beginPath();
-    ctx.ellipse(612, 421, 256, 91, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // The clearing's timber wall is drawn in two angled runs around the camp.
-    ctx.strokeStyle = "#785c3c";
-    ctx.lineWidth = 18;
+    ctx.strokeStyle = "#66804b";
+    ctx.lineWidth = 3;
     ctx.lineCap = "round";
+    for (let x = 12; x < w; x += 19) {
+      const blade = 5 + (x * 7 % 11);
+      ctx.beginPath(); ctx.moveTo(x, 250); ctx.lineTo(x - 3, 250 - blade); ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(63, 45, 31, .18)";
+    ctx.beginPath(); ctx.ellipse(480, 268, 188, 31, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#9b6239";
+    ctx.beginPath(); ctx.ellipse(480, 246, 170, 45, 0, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#bb8050";
+    ctx.beginPath(); ctx.ellipse(468, 239, 124, 28, -.04, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#573725";
+    ctx.beginPath(); ctx.ellipse(480, 251, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#d3a070";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(480, 251, 28, 12, 0, Math.PI, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = "#513321";
+    ctx.lineWidth = 29;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(365, 369); ctx.lineTo(462, 310); ctx.lineTo(758, 310); ctx.lineTo(858, 373);
-    ctx.moveTo(365, 486); ctx.lineTo(453, 535); ctx.lineTo(766, 535); ctx.lineTo(858, 482);
+    ctx.moveTo(480, 258); ctx.lineTo(480, 321); ctx.lineTo(350, 355);
+    ctx.moveTo(480, 321); ctx.lineTo(615, 355);
+    ctx.moveTo(480, 321); ctx.lineTo(480, 422);
     ctx.stroke();
-    ctx.strokeStyle = "#aa8757";
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#c18a5d";
+    ctx.lineWidth = 15;
     ctx.beginPath();
-    ctx.moveTo(362, 363); ctx.lineTo(459, 304); ctx.lineTo(761, 304); ctx.lineTo(861, 367);
-    ctx.moveTo(362, 480); ctx.lineTo(451, 529); ctx.lineTo(768, 529); ctx.lineTo(861, 476);
+    ctx.moveTo(480, 258); ctx.lineTo(480, 321); ctx.lineTo(350, 355);
+    ctx.moveTo(480, 321); ctx.lineTo(615, 355);
+    ctx.moveTo(480, 321); ctx.lineTo(480, 422);
     ctx.stroke();
-    ctx.lineWidth = 2;
-    for (let x = 385; x <= 840; x += 22) {
-      const y = x < 462 ? 369 - (x - 365) * .61 : x > 758 ? 310 + (x - 758) * .63 : 310;
-      if (y < 365) {
-        ctx.strokeStyle = "#725637";
-        ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 8); ctx.stroke();
+
+    [[350, 355, 62, 36], [615, 355, 66, 38], [480, 442, 96, 59]].forEach(([x, y, rx, ry]) => {
+      ctx.fillStyle = "#5b3826";
+      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(231, 179, 126, .68)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, y, rx - 3, ry - 3, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+
+    for (let i = 0; i < 9; i++) {
+      const x = 448 + (i % 5) * 14;
+      const y = 440 + Math.floor(i / 5) * 12;
+      ctx.fillStyle = "#f4dfb0";
+      ctx.beginPath(); ctx.ellipse(x, y, 5, 3, -.35, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(255, 249, 221, .65)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(x, y, 5, 3, -.35, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = "#507348";
+    for (let i = 0; i < 3; i++) {
+      const x = 175 + i * 18;
+      ctx.beginPath(); ctx.ellipse(x, 265 - (i % 2) * 5, 12, 5, -.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#bb3e39";
+    [[165, 258], [180, 253], [193, 261], [178, 268]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f8c5a1";
+      ctx.beginPath(); ctx.arc(x - 1, y - 1, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#bb3e39";
+    });
+
+    ctx.fillStyle = "#d7b16e";
+    ctx.beginPath(); ctx.ellipse(760, 261, 27, 8, -.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#c29558";
+    for (let i = 0; i < 4; i++) ctx.fillRect(747 + i * 9, 251 + (i % 2) * 2, 7, 7);
+    ctx.strokeStyle = "#527a4c";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(810, 260, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#e5efd7";
+    ctx.beginPath(); ctx.moveTo(810, 249); ctx.lineTo(818, 253); ctx.lineTo(817, 263); ctx.lineTo(810, 269); ctx.lineTo(803, 263); ctx.lineTo(802, 253); ctx.closePath(); ctx.fill();
+
+    drawStation(160, "FORAGE", "#c64d3e", "food");
+    drawStation(480, "BUILD", "#b98135", "build");
+    drawStation(800, "DEFEND", "#4d784c", "defend");
+
+    function drawCrew(role, count, startX, startY, columns, spacingX, spacingY) {
+      for (let i = 0; i < count; i++) {
+        const x = startX + (i % columns) * spacingX;
+        const y = startY + Math.floor(i / columns) * spacingY;
+        drawAnt(x, y, role, time * 3 + i * .9);
       }
     }
+    drawCrew("food", assignments.food, 224, 285, 6, 19, 15);
+    drawCrew("build", assignments.build, 415, 358, 6, 19, 15);
+    drawCrew("defend", assignments.defend, 627, 287, 6, 19, 15);
+    const unassigned = population - assignments.food - assignments.build - assignments.defend;
+    drawCrew("idle", unassigned, 432, 455, 8, 15, 13);
 
-    trees.filter((tree) => tree.y >= 395).forEach(drawTree);
-
-    function hut(x, y, scale) {
+    if (state.started && state.raiderPulse > 0) {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = "rgba(48, 52, 37, .18)";
-      ctx.beginPath(); ctx.ellipse(0, 38, 58, 15, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#c9ab7a";
-      ctx.fillRect(-42, -4, 84, 40);
-      ctx.fillStyle = "#916d48";
-      ctx.beginPath(); ctx.moveTo(-52, 0); ctx.lineTo(0, -43); ctx.lineTo(52, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#aa8252";
-      ctx.beginPath(); ctx.moveTo(-47, -1); ctx.lineTo(0, -39); ctx.lineTo(0, -28); ctx.lineTo(-38, 8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#5b4938";
-      ctx.fillRect(-9, 12, 19, 24);
-      ctx.fillStyle = "#e5cb91";
-      ctx.fillRect(23, 7, 9, 10);
-      ctx.restore();
-    }
-    hut(500, 401, .82);
-    hut(690, 402, .82);
-    hut(594, 476, .62);
-
-    // Keep a gap in the foreground palisade as the camp gate.
-    ctx.fillStyle = "#825f3d";
-    ctx.fillRect(572, 525, 79, 10);
-    ctx.strokeStyle = "#a8875c";
-    ctx.lineWidth = 2;
-    for (let x = 580; x < 650; x += 12) {
-      ctx.beginPath(); ctx.moveTo(x, 521); ctx.lineTo(x, 537); ctx.stroke();
-    }
-
-    for (let i = 0; i < population; i++) {
-      const angle = (i / population) * Math.PI * 2 + time * .16;
-      const x = 612 + Math.cos(angle) * (118 + (i % 3) * 14);
-      const y = 425 + Math.sin(angle) * (46 + (i % 2) * 11);
-      const task = i < assignments.food ? "food" : i < assignments.food + assignments.build ? "build" : "defend";
-      const colors = { food: "#b78a4e", build: "#987455", defend: "#5c7955" };
-      drawWorker(x, y, colors[task], time * 3 + i);
-    }
-
-    if (state.raiderPulse > 0) {
-      const alpha = Math.min(1, state.raiderPulse / 2);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      for (let i = 0; i < 5; i++) {
-        const x = 1034 + i * 22;
-        const y = 355 + Math.sin(i * 2 + time * 2) * 9;
-        ctx.fillStyle = "#514a41";
-        ctx.beginPath(); ctx.arc(x, y - 5, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#69513e";
-        ctx.fillRect(x - 5, y, 10, 19);
-        ctx.strokeStyle = "#443f35";
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(x + 5, y + 4); ctx.lineTo(x + 13, y - 2); ctx.stroke();
+      ctx.globalAlpha = Math.min(1, state.raiderPulse / 2);
+      for (let i = 0; i < 3; i++) {
+        const x = 914 + i * 13;
+        const y = 309 + Math.sin(time * 2 + i) * 4;
+        ctx.fillStyle = "#465045";
+        ctx.beginPath(); ctx.ellipse(x, y, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#9c6a48";
+        ctx.beginPath(); ctx.arc(x + 7, y, 3, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
 
-    if (!state.started && !state.ended) {
-      ctx.fillStyle = "rgba(30, 46, 34, .18)";
+    if (state.ended) {
+      ctx.fillStyle = "rgba(33, 40, 30, .58)";
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "rgba(251, 249, 236, .94)";
-      roundRect(ctx, 421, 112, 358, 111, 12);
+      ctx.fillStyle = "rgba(255, 251, 237, .97)";
+      roundRect(ctx, 285, 188, 390, 145, 13);
       ctx.fill();
       ctx.textAlign = "center";
-      ctx.fillStyle = "#425742";
-      ctx.font = "600 21px Georgia, serif";
-      ctx.fillText("A home worth holding.", 600, 158);
-      ctx.fillStyle = "#737d6c";
-      ctx.font = "12px Arial, sans-serif";
-      ctx.fillText("Assign your settlers, then start the watch.", 600, 185);
-    } else if (state.ended) {
-      ctx.fillStyle = "rgba(27, 38, 30, .56)";
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "rgba(251, 249, 236, .96)";
-      roundRect(ctx, 385, 238, 430, 136, 13);
-      ctx.fill();
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#425742";
-      ctx.font = "600 26px Georgia, serif";
-      ctx.fillText(state.day > 3 ? "Hearthwood stands!" : "The clearing has fallen.", 600, 289);
+      ctx.fillStyle = "#3e563b";
+      ctx.font = "600 25px Georgia, serif";
+      ctx.fillText(state.day > 3 ? "The colony thrives!" : "The nest needs care.", 480, 244);
       ctx.fillStyle = "#737d6c";
       ctx.font = "13px Arial, sans-serif";
-      ctx.fillText(state.day > 3 ? "Three raids turned back. Your people are safe." : "The settlers need more food and a stronger wall.", 600, 319);
-      ctx.fillText("Choose Start again to try another strategy.", 600, 344);
+      ctx.fillText(state.day > 3 ? "Your crews kept Rootbound safe." : "Balance the crews and try another cycle.", 480, 274);
+      ctx.fillText("Choose Retry to start a fresh tutorial.", 480, 301);
     }
-    ctx.restore();
   }
 
   function roundRect(context, x, y, width, height, radius) {
@@ -322,25 +443,25 @@
       const damage = Math.max(0, threat - defence) * 1.6;
       state.wall = Math.max(0, state.wall - damage);
       state.raiderPulse = 2.5;
-      document.getElementById("season-label").textContent = `Raid ${Math.min(state.day - 1, 3)} repelled`;
-      showToast(damage < 2 ? "Your watch holds the raiders at bay!" : `Raiders struck the wall: −${Math.ceil(damage)} strength.`, 2600);
+      document.getElementById("season-label").textContent = `Cycle ${state.day} defended`;
+      showToast(damage < 2 ? "Your defenders hold the entrance." : `An intruder weakened the nest by ${Math.ceil(damage)}.`, 2600);
       updateHud();
       if (state.day >= 4) {
         state.ended = true;
         state.started = false;
-        startButton.textContent = "Watch finished";
+        startButton.textContent = "Cycle complete";
         startButton.disabled = true;
-        document.getElementById("season-label").textContent = "Hearthwood is safe";
+        document.getElementById("season-label").textContent = "Rootbound is thriving";
       }
     }
 
     if (state.food <= 0 && !state.ended) {
       state.ended = true;
       state.started = false;
-      startButton.textContent = "Watch finished";
+      startButton.textContent = "Cycle complete";
       startButton.disabled = true;
-      document.getElementById("season-label").textContent = "The stores ran empty";
-      showToast("The camp ran out of food.", 3000);
+      document.getElementById("season-label").textContent = "The colony ran out of food";
+      showToast("The food chamber is empty.", 3000);
     }
   }
 
@@ -360,15 +481,20 @@
       : point.x < CANVAS_WIDTH * 2 / 3
         ? "build"
         : "defend";
-    const donor = Object.keys(assignments)
-      .filter((name) => name !== task && assignments[name] > 0)
-      .sort((a, b) => assignments[b] - assignments[a])[0];
-    if (!donor) return;
-    assignments[donor]--;
-    assignments[task]++;
+    const assigned = assignments.food + assignments.build + assignments.defend;
+    if (assigned < population) {
+      assignments[task]++;
+    } else {
+      const donor = Object.keys(assignments)
+        .filter((name) => name !== task && assignments[name] > 0)
+        .sort((a, b) => assignments[b] - assignments[a])[0];
+      if (!donor) return;
+      assignments[donor]--;
+      assignments[task]++;
+    }
     updateHud();
-    const labels = { food: "forage", build: "build", defend: "stand guard" };
-    showToast(`One settler reassigned to ${labels[task]}.`, 1500);
+    const labels = { food: "forage", build: "construction", defend: "defense" };
+    showToast(`One ant reassigned to ${labels[task]}.`, 1500);
   });
 
   function frame(timestamp) {

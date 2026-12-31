@@ -3,56 +3,69 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17251e">
-  <title>Hearthwood — Hold the Clearing</title>
+  <meta name="theme-color" content="#263a2d">
+  <title>Rootbound — Ant Colony</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="Hearthwood home">
+      <a class="brand" href="#" aria-label="Rootbound home">
         <span class="brand-mark" aria-hidden="true">✦</span>
-        <span><strong>HEARTHWOOD</strong><small>THE LAST CLEARING</small></span>
+        <span><strong>ROOTBOUND</strong><small>ANT COLONY</small></span>
       </a>
-      <div class="season"><span class="season-dot"></span><span id="season-label">A quiet morning</span></div>
+      <div class="season"><span class="season-dot"></span><span id="season-label">Colony tutorial</span></div>
       <div class="header-actions">
         <button class="retry-button" id="retry-button" type="button">Retry</button>
-        <button class="start-button" id="start-button" type="button">Start the watch <span aria-hidden="true">→</span></button>
+        <button class="start-button" id="start-button" type="button" disabled>Complete tutorial <span aria-hidden="true">→</span></button>
       </div>
     </header>
 
-    <section class="scene" aria-label="Settlement strategy game">
-      <canvas id="game-canvas" width="1200" height="700" aria-label="Illustrated view of your settlement"></canvas>
-      <div class="scene-caption"><span class="caption-line"></span><span>THE BRAMBLEWOOD FRONTIER</span></div>
-      <div class="day-badge"><span class="day-icon" aria-hidden="true">☼</span><span>DAY <strong id="day-count">1</strong></span></div>
+    <section class="scene" aria-label="Ant colony surface and underground nest">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Illustrated ant colony with forage, building, and guard work zones"></canvas>
+      <div class="scene-caption"><span class="caption-line"></span><span>ROOTBOUND NEST · SURFACE / UNDERGROUND</span></div>
+      <div class="day-badge"><span class="day-icon" aria-hidden="true">◉</span><span>CYCLE <strong id="day-count">1</strong></span></div>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="command-deck" aria-label="Settlement management">
+    <section class="command-deck" aria-label="Colony management tutorial">
+      <section class="tutorial" aria-labelledby="tutorial-title" aria-live="polite">
+        <div class="tutorial-heading">
+          <div><span class="eyebrow">GUIDED CHALLENGE</span><h1 id="tutorial-title">Build a balanced colony.</h1></div>
+          <strong class="tutorial-progress" id="tutorial-progress">0 / 3 roles</strong>
+        </div>
+        <p class="tutorial-message" id="tutorial-message">Staff each crew once to learn how the colony works together.</p>
+        <ol class="tutorial-steps">
+          <li id="tutorial-food" class="current"><span class="step-number">1</span><span>Forage for food</span><span class="step-check" aria-hidden="true"></span></li>
+          <li id="tutorial-build"><span class="step-number">2</span><span>Build the nest</span><span class="step-check" aria-hidden="true"></span></li>
+          <li id="tutorial-defend"><span class="step-number">3</span><span>Guard the entrance</span><span class="step-check" aria-hidden="true"></span></li>
+        </ol>
+        <p class="first-hint" id="first-hint">Hint: Try the left berry patch or the Forage + button.</p>
+      </section>
       <div class="deck-heading">
-        <div><span class="eyebrow">YOUR SETTLERS</span><h1>Give everyone a purpose.</h1></div>
-        <div class="population"><span class="population-icon" aria-hidden="true">♟</span><span><strong id="assigned-count">0</strong><small> / 12 assigned</small></span></div>
+        <div><span class="eyebrow">YOUR WORKERS</span><h2>Assign the colony.</h2></div>
+        <div class="population"><span class="population-icon" aria-hidden="true">🐜</span><span><strong id="assigned-count">0</strong><small> / 12 assigned</small></span></div>
       </div>
       <div class="assignments">
         <article class="assignment food">
-          <div class="task-icon" aria-hidden="true">⌁</div>
-          <div class="task-copy"><h2>Forage</h2><p>Gather wild berries</p><span class="task-rate" id="food-rate">+0 food / day</span></div>
+          <div class="task-icon" aria-hidden="true">●</div>
+          <div class="task-copy"><h2>Forage</h2><p>Gather berries</p><span class="task-rate" id="food-rate">+0 food / cycle</span></div>
           <div class="stepper" aria-label="Forager assignment"><button type="button" data-task="food" data-change="-1" aria-label="Remove forager">−</button><output id="food-count">0</output><button type="button" data-task="food" data-change="1" aria-label="Add forager">+</button></div>
         </article>
         <article class="assignment build">
-          <div class="task-icon" aria-hidden="true">⌂</div>
-          <div class="task-copy"><h2>Build</h2><p>Raise the palisade</p><span class="task-rate" id="build-rate">+0 wall / day</span></div>
+          <div class="task-icon" aria-hidden="true">▰</div>
+          <div class="task-copy"><h2>Construct</h2><p>Shape the tunnels</p><span class="task-rate" id="build-rate">+0 nest / cycle</span></div>
           <div class="stepper" aria-label="Builder assignment"><button type="button" data-task="build" data-change="-1" aria-label="Remove builder">−</button><output id="build-count">0</output><button type="button" data-task="build" data-change="1" aria-label="Add builder">+</button></div>
         </article>
         <article class="assignment defend">
-          <div class="task-icon" aria-hidden="true">⬡</div>
-          <div class="task-copy"><h2>Stand guard</h2><p>Train the watch</p><span class="task-rate" id="defend-rate">+0 guard / day</span></div>
+          <div class="task-icon" aria-hidden="true">⬟</div>
+          <div class="task-copy"><h2>Defend</h2><p>Watch the entrance</p><span class="task-rate" id="defend-rate">+0 guard / cycle</span></div>
           <div class="stepper" aria-label="Guard assignment"><button type="button" data-task="defend" data-change="-1" aria-label="Remove guard">−</button><output id="defend-count">0</output><button type="button" data-task="defend" data-change="1" aria-label="Add guard">+</button></div>
         </article>
       </div>
       <footer class="deck-footer">
-        <span class="field-instructions">Click left / center / right of the clearing to assign a settler to forage / build / guard.</span>
-        <span class="hint">Gather food, strengthen the wall, and survive three raids.</span>
+        <span class="field-instructions">Tap the left / center / right work zone to reassign an ant, or use + / −.</span>
+        <span class="hint">Later hazards remain asleep until the tutorial is complete.</span>
       </footer>
     </section>
   </main>

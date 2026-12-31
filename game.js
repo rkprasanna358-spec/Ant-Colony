@@ -162,55 +162,109 @@
   function updateHud() {
     const counts = getAssignmentCounts();
     const assigned = counts.food + counts.build + counts.defend;
+    const config = getLevelConfig();
+    const unit = state.level === 2 ? "wave" : "cycle";
+    const rateScale = state.level === 2 ? config.waveInterval / 20 : 1;
     document.getElementById("assigned-count").textContent = String(assigned);
     document.getElementById("food-count").textContent = String(counts.food);
     document.getElementById("build-count").textContent = String(counts.build);
     document.getElementById("defend-count").textContent = String(counts.defend);
-    document.getElementById("food-rate").textContent = `+${counts.food * 4} food / cycle`;
-    document.getElementById("build-rate").textContent = `+${counts.build * 3} nest / cycle`;
-    document.getElementById("defend-rate").textContent = `+${counts.defend * 2} guard / cycle`;
-    document.getElementById("day-count").textContent = String(state.day);
+    document.getElementById("food-rate").textContent = `+${Math.round(counts.food * 4 * rateScale)} food / ${unit}`;
+    document.getElementById("build-rate").textContent = `+${Math.round(counts.build * 3 * rateScale)} nest / ${unit}`;
+    document.getElementById("defend-rate").textContent = `+${counts.defend * 2} guard / ${unit}`;
+    document.getElementById("cycle-label").textContent = state.level === 2 ? "WAVE" : "CYCLE";
+    document.getElementById("day-count").textContent = String(state.level === 2 ? state.wavesSurvived : state.day);
     syncWorkObjectStates(counts);
     updateTutorial(counts);
   }
 
   function updateTutorial(counts) {
-    const steps = [
+    const roleSteps = [
       { task: "food", element: "tutorial-food" },
       { task: "build", element: "tutorial-build" },
       { task: "defend", element: "tutorial-defend" }
     ];
-    const completeCount = steps.filter(({ task }) => counts[task] > 0).length;
-    const complete = completeCount === steps.length;
-    const next = steps.find(({ task }) => counts[task] === 0);
-    if (complete) state.levelComplete = true;
-    updateLevelHud(counts);
-    steps.forEach(({ task, element }) => {
-      const step = document.getElementById(element);
-      const done = state.levelComplete || counts[task] > 0;
-      step.classList.toggle("complete", done);
-      step.classList.toggle("current", !state.levelComplete && !done && next && next.task === task);
-    });
-    document.getElementById("first-hint").hidden = state.levelComplete || counts.food > 0;
-    document.getElementById("tutorial-message").textContent = state.levelComplete
-      ? "Level 1 complete: food, construction, and defense each have a worker."
-      : next.task === "food"
-        ? "Step 1: Send your first ant to gather berries."
-        : next.task === "build"
-          ? "Step 2: Assign a builder to shape the underground nest."
-          : "Step 3: Post a guard at the entrance.";
-    if (!state.started && !state.ended) {
-      startButton.disabled = !complete;
-      startButton.innerHTML = complete
-        ? 'Start the colony <span aria-hidden="true">→</span>'
-        : 'Complete tutorial <span aria-hidden="true">→</span>';
+    const rolesReady = roleSteps.every(({ task }) => counts[task] > 0);
+    const assignedRoles = roleSteps.filter(({ task }) => counts[task] > 0).length;
+    const tutorialTitle = document.getElementById("tutorial-title");
+    const levelLabel = document.getElementById("level-label");
+    const levelHud = document.getElementById("level-hud");
+    const levelRule = document.getElementById("level-rule");
+    const firstHint = document.getElementById("first-hint");
+    const tutorialMessage = document.getElementById("tutorial-message");
+    const config = getLevelConfig();
+
+    if (state.level === 1) {
+      if (rolesReady) state.levelComplete = true;
+      tutorialTitle.textContent = "Build a balanced colony.";
+      levelLabel.textContent = "LEVEL 1";
+      levelHud.setAttribute("aria-label", "Level 1 progress and elapsed time");
+      levelRule.innerHTML = 'Untimed challenge: staff all three crews. Retry or press <kbd>R</kbd> to start over.';
+      firstHint.hidden = state.levelComplete || counts.food > 0;
+      const next = roleSteps.find(({ task }) => counts[task] === 0);
+      roleSteps.forEach(({ task, element }) => {
+        const step = document.getElementById(element);
+        const done = state.levelComplete || counts[task] > 0;
+        step.children[1].textContent = task === "food" ? "Forage for food" : task === "build" ? "Build the nest" : "Guard the entrance";
+        step.classList.toggle("complete", done);
+        step.classList.toggle("current", !state.levelComplete && !done && next && next.task === task);
+      });
+      tutorialMessage.textContent = state.levelComplete
+        ? "Level 1 complete: food, construction, and defense each have a worker."
+        : next.task === "food"
+          ? "Step 1: Send your first ant to gather berries."
+          : next.task === "build"
+            ? "Step 2: Assign a builder to shape the underground nest."
+            : "Step 3: Post a guard at the entrance.";
+      nextButton.hidden = !state.levelComplete;
+      if (!state.started && !state.ended) {
+        startButton.disabled = !rolesReady;
+        startButton.innerHTML = rolesReady
+          ? 'Start the colony <span aria-hidden="true">→</span>'
+          : 'Complete tutorial <span aria-hidden="true">→</span>';
+      }
+    } else {
+      tutorialTitle.textContent = "Hold the Rootbound tunnels.";
+      levelLabel.textContent = "LEVEL 2";
+      levelHud.setAttribute("aria-label", "Level 2 hazard waves and elapsed time");
+      levelRule.textContent = "Survive three hazard waves. Rebalance workers between waves; Retry or press R to restart.";
+      firstHint.hidden = true;
+      const currentWave = config.hazards[state.wavesSurvived];
+      roleSteps.forEach(({ element }, index) => {
+        const hazard = config.hazards[index];
+        const step = document.getElementById(element);
+        step.children[1].textContent = hazard.name;
+        step.classList.toggle("complete", state.wavesSurvived > index);
+        step.classList.toggle("current", state.wavesSurvived === index && !state.ended);
+      });
+      tutorialMessage.textContent = state.endReason
+        || (state.levelComplete
+          ? "Level 2 clear: the colony repelled every hazard wave."
+          : !state.started
+            ? state.elapsed === 0
+              ? "Balance the crews, then start. Each wave attacks a different route."
+              : "Paused. Reassign workers if needed, then resume."
+            : `Wave ${state.wavesSurvived + 1}: ${currentWave.name} are approaching.`);
+      nextButton.hidden = true;
+      if (!state.ended) {
+        startButton.disabled = !rolesReady;
+        startButton.innerHTML = state.started
+          ? 'Pause Level 2 <span aria-hidden="true">Ⅱ</span>'
+          : state.elapsed > 0
+            ? 'Resume Level 2 <span aria-hidden="true">→</span>'
+            : 'Start Level 2 <span aria-hidden="true">→</span>';
+      }
     }
+    updateLevelHud(counts, assignedRoles);
   }
 
   function updateLevelHud(counts) {
     const assignedRoles = ["food", "build", "defend"].filter((task) => counts[task] > 0).length;
-    const progress = state.levelComplete ? 3 : assignedRoles;
-    document.getElementById("tutorial-progress").textContent = `${progress} / 3 roles`;
+    const progress = state.level === 1
+      ? `${state.levelComplete ? 3 : assignedRoles} / 3 roles`
+      : `${state.wavesSurvived} / ${getLevelConfig().hazards.length} waves`;
+    document.getElementById("tutorial-progress").textContent = progress;
+    document.getElementById("level-time-label").textContent = "TIME";
     const seconds = Math.floor(state.levelElapsed);
     const minutes = Math.floor(seconds / 60);
     document.getElementById("level-time").textContent = `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -254,26 +308,35 @@
   startButton.addEventListener("click", () => {
     if (state.ended) return;
     state.started = !state.started;
-    startButton.innerHTML = state.started
-      ? 'Pause colony <span aria-hidden="true">Ⅱ</span>'
-      : 'Resume colony <span aria-hidden="true">→</span>';
-    document.getElementById("season-label").textContent = state.started ? "Colony cycle active" : "Colony cycle paused";
+    if (state.level === 1) {
+      startButton.innerHTML = state.started
+        ? 'Pause colony <span aria-hidden="true">Ⅱ</span>'
+        : 'Resume colony <span aria-hidden="true">→</span>';
+    }
+    document.getElementById("season-label").textContent = state.level === 2
+      ? state.started ? "Hazard pattern active" : "Colony cycle paused"
+      : state.started ? "Colony cycle active" : "Colony cycle paused";
     showToast(state.started ? "The colony is working together." : "The colony pauses to regroup.", 2100);
   });
 
-  function resetGame() {
+  function resetLevel(level) {
+    state.level = level;
+    const config = getLevelConfig();
     state.started = false;
     state.ended = false;
     state.levelElapsed = 0;
     state.levelComplete = false;
+    state.wavesSurvived = 0;
+    state.endReason = "";
     state.elapsed = 0;
     state.lastFrame = 0;
     state.day = 1;
-    state.food = 16;
-    state.wall = 20;
+    state.food = config.startingFood;
+    state.wall = config.startingWall;
     state.guard = 0;
     state.raiderPulse = 0;
     state.toastUntil = 0;
+    state.toastMessage = "";
     pendingTaskActions.length = 0;
     hoveredWorkObjectId = null;
     workObjects.forEach((workObject) => {
@@ -284,11 +347,19 @@
     });
     heldInputs.clear();
     canvas.style.cursor = "default";
-    startButton.disabled = false;
-    document.getElementById("season-label").textContent = "Colony tutorial";
+    startButton.disabled = true;
+    document.getElementById("season-label").textContent = config.label;
     updateHud();
-    showToast("A new colony is ready to organize.", 2000);
+    showToast(level === 1 ? "A new colony is ready to organize." : "Three hazards are converging on the nest.", 2200);
   }
+
+  function resetGame() {
+    resetLevel(state.level);
+  }
+
+  nextButton.addEventListener("click", () => {
+    if (state.level === 1 && state.levelComplete) resetLevel(2);
+  });
 
   function drawAnt(x, y, role, phase) {
     const bob = Math.sin(phase) * 1.4;

@@ -75,7 +75,12 @@ canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; 
 .tutorial { margin-bottom: 20px; padding: 15px 17px 13px; border: 1px solid #e2e7d9; border-radius: 11px; background: #f0f3e9; }
 .tutorial-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .tutorial-heading h1 { margin-top: 4px; font-size: 18px; }
-.tutorial-progress { padding: 6px 9px; border: 1px solid #dfe5d6; border-radius: 7px; background: #fbfcf8; color: #53694f; font-size: 10px; white-space: nowrap; }
+.level-hud { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 9px; row-gap: 3px; padding: 6px 9px; border: 1px solid #dfe5d6; border-radius: 7px; background: #fbfcf8; }
+.level-label { color: #87917f; font-size: 7px; font-weight: 700; letter-spacing: 1px; }
+.tutorial-progress { color: #53694f; font-size: 10px; white-space: nowrap; }
+.level-time { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; color: #737d6c; font-size: 8px; font-variant-numeric: tabular-nums; }
+.level-time > span { color: #92998b; font-size: 7px; font-weight: 700; letter-spacing: .8px; }
+.level-time time { color: #4c5f49; font-weight: 700; }
 .tutorial-message { margin: 8px 0 11px; color: #677365; font-size: 10px; }
 .tutorial-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tutorial-steps li { min-width: 0; display: flex; align-items: center; gap: 7px; padding: 8px 9px; border: 1px solid #e5e8df; border-radius: 7px; background: #fafbf7; color: #848b7d; font-size: 9px; }
@@ -135,6 +140,7 @@ h1 { margin: 5px 0 0; font: 600 20px "Playfair Display", Georgia, serif; letter-
   h1 { font-size: 17px; }
   .tutorial { margin-bottom: 16px; padding: 12px; }
   .tutorial-heading h1 { font-size: 16px; }
+  .level-hud { column-gap: 6px; padding: 6px 7px; }
   .tutorial-steps { gap: 5px; }
   .tutorial-steps li { flex-wrap: wrap; gap: 5px; padding: 7px; font-size: 8px; }
   .step-number { flex-basis: 16px; width: 16px; height: 16px; }

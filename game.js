@@ -16,6 +16,8 @@
   const state = {
     started: false,
     ended: false,
+    levelElapsed: 0,
+    levelComplete: false,
     elapsed: 0,
     day: 1,
     food: 16,
@@ -151,16 +153,17 @@
     const completeCount = steps.filter(({ task }) => counts[task] > 0).length;
     const complete = completeCount === steps.length;
     const next = steps.find(({ task }) => counts[task] === 0);
-    document.getElementById("tutorial-progress").textContent = `${completeCount} / 3 roles`;
+    if (complete) state.levelComplete = true;
+    updateLevelHud(counts);
     steps.forEach(({ task, element }) => {
       const step = document.getElementById(element);
-      const done = counts[task] > 0;
+      const done = state.levelComplete || counts[task] > 0;
       step.classList.toggle("complete", done);
-      step.classList.toggle("current", !done && next && next.task === task);
+      step.classList.toggle("current", !state.levelComplete && !done && next && next.task === task);
     });
-    document.getElementById("first-hint").hidden = counts.food > 0;
-    document.getElementById("tutorial-message").textContent = complete
-      ? "Colony balanced. Start the cycle when you are ready."
+    document.getElementById("first-hint").hidden = state.levelComplete || counts.food > 0;
+    document.getElementById("tutorial-message").textContent = state.levelComplete
+      ? "Level 1 complete. Your colony can start a cycle."
       : next.task === "food"
         ? "Step 1: Send your first ant to gather berries."
         : next.task === "build"
@@ -172,6 +175,15 @@
         ? 'Start the colony <span aria-hidden="true">→</span>'
         : 'Complete tutorial <span aria-hidden="true">→</span>';
     }
+  }
+
+  function updateLevelHud(counts) {
+    const assignedRoles = ["food", "build", "defend"].filter((task) => counts[task] > 0).length;
+    const progress = state.levelComplete ? 3 : assignedRoles;
+    document.getElementById("tutorial-progress").textContent = `${progress} / 3 roles`;
+    const seconds = Math.floor(state.levelElapsed);
+    const minutes = Math.floor(seconds / 60);
+    document.getElementById("level-time").textContent = `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   document.querySelectorAll(".stepper button").forEach((button) => {
@@ -213,6 +225,8 @@
   function resetGame() {
     state.started = false;
     state.ended = false;
+    state.levelElapsed = 0;
+    state.levelComplete = false;
     state.elapsed = 0;
     state.day = 1;
     state.food = 16;
@@ -589,6 +603,7 @@
   }
 
   function simulate(delta) {
+    if (!state.levelComplete) state.levelElapsed += delta;
     while (pendingTaskActions.length > 0) {
       const action = pendingTaskActions.shift();
       if (action.change === 1) {
@@ -678,6 +693,7 @@
     const delta = state.lastFrame ? Math.min((timestamp - state.lastFrame) / 1000, .1) : 0;
     state.lastFrame = timestamp;
     simulate(delta);
+    updateLevelHud(getAssignmentCounts());
     drawScene(timestamp);
     if (performance.now() > state.toastUntil) {
       document.getElementById("toast").classList.remove("visible");

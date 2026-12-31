@@ -177,13 +177,13 @@
     if (state.level === 2 && worker.tasksTakenThisRound >= assignmentLimit) {
       return {
         assigned: false,
-        message: `Ant ${worker.id + 1} has reached the ${assignmentLimit}-task limit this round. Click another ant, then try again.`
+        message: `Ant ${worker.id + 1} has reached the ${assignmentLimit}-task limit this round. Choose another available ant, or wait for the next round.`
       };
     }
     worker.task = task;
     if (state.level === 2) worker.tasksTakenThisRound++;
     updateHud();
-    return { assigned: true };
+    return { assigned: true, workerId: worker.id };
   }
 
   function unassignWorkerFromTask(task, targetWorkerId) {
@@ -311,7 +311,7 @@
       tutorialTitle.textContent = "Hold the Rootbound tunnels.";
       levelLabel.textContent = "LEVEL 2";
       levelHud.setAttribute("aria-label", "Level 2 hazard waves and elapsed time");
-      levelRule.textContent = `Survive three hazard waves. Each worker can take ${getWorkerAssignmentLimit()} task assignments per round; the limit resets after each wave.`;
+      levelRule.textContent = `Survive three hazard waves. Each wave is a round: each worker can take ${getWorkerAssignmentLimit()} task assignments, then the limit resets.`;
       phaseHint.textContent = "Click an ant to select it, then use 1 / 2 / 3 or a work object to assign it. At the limit, choose another ant.";
       firstHint.hidden = true;
       const currentWave = config.hazards[state.wavesSurvived];
@@ -332,7 +332,7 @@
             : `Wave ${state.wavesSurvived + 1} incoming: ${currentWave.name}.`);
       nextButton.hidden = true;
       if (!state.ended) {
-        startButton.disabled = !rolesReady;
+        startButton.disabled = !state.started && !rolesReady;
         startButton.innerHTML = state.started
           ? 'Pause Level 2 <span aria-hidden="true">Ⅱ</span>'
           : state.elapsed > 0
@@ -430,11 +430,13 @@
     state.toastMessage = "";
     pendingTaskActions.length = 0;
     hoveredWorkObjectId = null;
+    selectedWorkerId = null;
     workObjects.forEach((workObject) => {
       workObject.state = workObject.resetValue;
     });
     workers.forEach((worker) => {
       worker.task = null;
+      worker.tasksTakenThisRound = 0;
     });
     heldInputs.clear();
     canvas.style.cursor = "default";
@@ -452,11 +454,20 @@
     if (state.level === 1 && state.levelComplete) resetLevel(2);
   });
 
-  function drawAnt(x, y, role, phase) {
+  function drawAnt(x, y, role, phase, selected) {
     const bob = Math.sin(phase) * 1.4;
     const colors = { food: "#c94e3d", build: "#d69a36", defend: "#51804d" };
     ctx.save();
     ctx.translate(x, y + bob);
+    if (selected) {
+      ctx.strokeStyle = "#ffe28c";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = "rgba(46, 35, 25, .17)";
     ctx.beginPath();
     ctx.ellipse(0, 8, 12, 4, 0, 0, Math.PI * 2);
@@ -828,18 +839,15 @@
     drawStation(480, "BUILD", "#b98135", "build");
     drawStation(800, "DEFEND", "#4d784c", "defend");
 
-    function drawCrew(role, count, startX, startY, columns, spacingX, spacingY) {
-      for (let i = 0; i < count; i++) {
-        const x = startX + (i % columns) * spacingX;
-        const y = startY + Math.floor(i / columns) * spacingY;
-        drawAnt(x, y, role, time * 3 + i * .9);
-      }
-    }
-    drawCrew("food", counts.food, 224, 285, 6, 19, 15);
-    drawCrew("build", counts.build, 415, 358, 6, 19, 15);
-    drawCrew("defend", counts.defend, 627, 287, 6, 19, 15);
-    const unassigned = workers.filter((worker) => worker.task === null).length;
-    drawCrew("idle", unassigned, 432, 455, 8, 15, 13);
+    const workerPositions = getWorkerPositions();
+    ["food", "build", "defend", null].forEach((task) => {
+      workers
+        .filter((worker) => worker.task === task)
+        .forEach((worker, index) => {
+          const position = workerPositions.get(worker.id);
+          drawAnt(position.x, position.y, worker.task || "idle", time * 3 + index * .9, worker.id === selectedWorkerId);
+        });
+    });
 
     if (state.level === 1 && state.started && state.raiderPulse > 0) {
       ctx.save();
@@ -886,13 +894,17 @@
     while (pendingTaskActions.length > 0) {
       const action = pendingTaskActions.shift();
       if (action.change === 1) {
-        if (assignWorkerToTask(action.task)) {
-          showToast(`One ant assigned to ${taskLabels[action.task]}.`, 1500);
+        const result = assignWorkerToTask(action.task, action.workerId);
+        if (result.assigned) {
+          const worker = workers[result.workerId];
+          showToast(state.level === 2
+            ? `Ant ${worker.id + 1} assigned to ${taskLabels[action.task]} (${worker.tasksTakenThisRound}/${getWorkerAssignmentLimit()} this round).`
+            : `One ant assigned to ${taskLabels[action.task]}.`, 1800);
         } else {
-          showToast("Everyone already works this task.", 1800);
+          showToast(result.message, 2400);
         }
       } else if (action.change === -1) {
-        if (unassignWorkerFromTask(action.task)) showToast(`One ant released from ${taskLabels[action.task]}.`, 1500);
+        if (unassignWorkerFromTask(action.task, action.workerId)) showToast(`One ant released from ${taskLabels[action.task]}.`, 1500);
       }
     }
     if (!state.started || state.ended) return;
@@ -976,6 +988,9 @@
         if (state.wavesSurvived === config.hazards.length) {
           finishLevelTwo("Level 2 complete: all three hazard waves were repelled.", true);
         } else {
+          workers.forEach((worker) => {
+            worker.tasksTakenThisRound = 0;
+          });
           document.getElementById("season-label").textContent = `${hazard.name} repelled`;
           showToast(`${hazard.name} repelled. ${state.wavesSurvived} / ${config.hazards.length} waves held.`, 2600);
           updateHud();
@@ -995,6 +1010,15 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (state.ended !== false) return;
     const point = pointerToCanvas(event);
+    const worker = state.level === 2 ? getWorkerAt(point) : null;
+    if (worker) {
+      selectedWorkerId = selectedWorkerId === worker.id ? null : worker.id;
+      updateWorkerSelectionStatus();
+      showToast(selectedWorkerId === null
+        ? "Worker selection cleared; automatic assignment is active."
+        : `Ant ${worker.id + 1} selected (${worker.tasksTakenThisRound}/${getWorkerAssignmentLimit()} tasks this round).`, 1900);
+      return;
+    }
     const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
     if (!workObject) return;
     hoveredWorkObjectId = workObject.id;
@@ -1005,10 +1029,11 @@
   canvas.addEventListener("pointermove", (event) => {
     const point = pointerToCanvas(event);
     const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
+    const worker = state.level === 2 ? getWorkerAt(point) : null;
     const nextHoveredId = workObject ? workObject.id : null;
+    canvas.style.cursor = workObject || worker ? "pointer" : "default";
     if (nextHoveredId === hoveredWorkObjectId) return;
     hoveredWorkObjectId = nextHoveredId;
-    canvas.style.cursor = workObject ? "pointer" : "default";
     syncWorkObjectStates(getAssignmentCounts());
   });
 

@@ -188,7 +188,6 @@
       { task: "defend", element: "tutorial-defend" }
     ];
     const rolesReady = roleSteps.every(({ task }) => counts[task] > 0);
-    const assignedRoles = roleSteps.filter(({ task }) => counts[task] > 0).length;
     const tutorialTitle = document.getElementById("tutorial-title");
     const levelLabel = document.getElementById("level-label");
     const levelHud = document.getElementById("level-hud");

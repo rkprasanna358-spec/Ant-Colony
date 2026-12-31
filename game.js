@@ -192,6 +192,7 @@
     const levelRule = document.getElementById("level-rule");
     const firstHint = document.getElementById("first-hint");
     const tutorialMessage = document.getElementById("tutorial-message");
+    const phaseHint = document.getElementById("phase-hint");
     const config = getLevelConfig();
 
     if (state.level === 1) {
@@ -200,6 +201,7 @@
       levelLabel.textContent = "LEVEL 1";
       levelHud.setAttribute("aria-label", "Level 1 progress and elapsed time");
       levelRule.innerHTML = 'Untimed challenge: staff all three crews. Retry or press <kbd>R</kbd> to start over.';
+      phaseHint.textContent = "Later hazards remain asleep until the tutorial is complete.";
       firstHint.hidden = state.levelComplete || counts.food > 0;
       const next = roleSteps.find(({ task }) => counts[task] === 0);
       roleSteps.forEach(({ task, element }) => {
@@ -228,6 +230,7 @@
       levelLabel.textContent = "LEVEL 2";
       levelHud.setAttribute("aria-label", "Level 2 hazard waves and elapsed time");
       levelRule.textContent = "Survive three hazard waves. Rebalance workers between waves; Retry or press R to restart.";
+      phaseHint.textContent = "Watch the colored routes and use 1 / 2 / 3 to shift workers between crews.";
       firstHint.hidden = true;
       const currentWave = config.hazards[state.wavesSurvived];
       roleSteps.forEach(({ element }, index) => {
@@ -312,6 +315,8 @@
       startButton.innerHTML = state.started
         ? 'Pause colony <span aria-hidden="true">Ⅱ</span>'
         : 'Resume colony <span aria-hidden="true">→</span>';
+    } else {
+      updateHud();
     }
     document.getElementById("season-label").textContent = state.level === 2
       ? state.started ? "Hazard pattern active" : "Colony cycle paused"

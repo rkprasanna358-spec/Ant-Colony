@@ -7,8 +7,10 @@
   const retryButton = document.getElementById("retry-button");
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 540;
-  const assignments = { food: 0, build: 0, defend: 0 };
   const population = 12;
+  const workers = Array.from({ length: population }, (_, id) => ({ id, task: null }));
+  const keyBindings = { "1": "food", "2": "build", "3": "defend" };
+  const heldInputs = new Set();
   const state = {
     started: false,
     ended: false,
@@ -62,6 +64,34 @@
   ];
   let hoveredWorkObjectId = null;
 
+  function getAssignmentCounts() {
+    const counts = { food: 0, build: 0, defend: 0 };
+    workers.forEach((worker) => {
+      if (worker.task) counts[worker.task]++;
+    });
+    return counts;
+  }
+
+  function assignWorkerToTask(task) {
+    const counts = getAssignmentCounts();
+    const worker = workers.find((candidate) => candidate.task === null)
+      || workers
+        .filter((candidate) => candidate.task !== task)
+        .sort((a, b) => counts[b.task] - counts[a.task] || a.id - b.id)[0];
+    if (!worker) return false;
+    worker.task = task;
+    updateHud();
+    return true;
+  }
+
+  function unassignWorkerFromTask(task) {
+    const worker = workers.slice().reverse().find((candidate) => candidate.task === task);
+    if (!worker) return false;
+    worker.task = null;
+    updateHud();
+    return true;
+  }
+
   function showToast(message, duration) {
     state.toastMessage = message;
     state.toastUntil = performance.now() + duration;
@@ -70,9 +100,9 @@
     toast.classList.add("visible");
   }
 
-  function syncWorkObjectStates() {
+  function syncWorkObjectStates(counts) {
     workObjects.forEach((workObject) => {
-      if (assignments[workObject.task] > 0) {
+      if (counts[workObject.task] > 0) {
         workObject.state = "completed";
       } else if (workObject.id === hoveredWorkObjectId) {
         workObject.state = "selected";
@@ -85,36 +115,37 @@
   }
 
   function updateHud() {
-    const assigned = assignments.food + assignments.build + assignments.defend;
+    const counts = getAssignmentCounts();
+    const assigned = counts.food + counts.build + counts.defend;
     document.getElementById("assigned-count").textContent = String(assigned);
-    document.getElementById("food-count").textContent = String(assignments.food);
-    document.getElementById("build-count").textContent = String(assignments.build);
-    document.getElementById("defend-count").textContent = String(assignments.defend);
-    document.getElementById("food-rate").textContent = `+${assignments.food * 4} food / cycle`;
-    document.getElementById("build-rate").textContent = `+${assignments.build * 3} nest / cycle`;
-    document.getElementById("defend-rate").textContent = `+${assignments.defend * 2} guard / cycle`;
+    document.getElementById("food-count").textContent = String(counts.food);
+    document.getElementById("build-count").textContent = String(counts.build);
+    document.getElementById("defend-count").textContent = String(counts.defend);
+    document.getElementById("food-rate").textContent = `+${counts.food * 4} food / cycle`;
+    document.getElementById("build-rate").textContent = `+${counts.build * 3} nest / cycle`;
+    document.getElementById("defend-rate").textContent = `+${counts.defend * 2} guard / cycle`;
     document.getElementById("day-count").textContent = String(state.day);
-    syncWorkObjectStates();
-    updateTutorial();
+    syncWorkObjectStates(counts);
+    updateTutorial(counts);
   }
 
-  function updateTutorial() {
+  function updateTutorial(counts) {
     const steps = [
       { task: "food", element: "tutorial-food" },
       { task: "build", element: "tutorial-build" },
       { task: "defend", element: "tutorial-defend" }
     ];
-    const completeCount = steps.filter(({ task }) => assignments[task] > 0).length;
+    const completeCount = steps.filter(({ task }) => counts[task] > 0).length;
     const complete = completeCount === steps.length;
-    const next = steps.find(({ task }) => assignments[task] === 0);
+    const next = steps.find(({ task }) => counts[task] === 0);
     document.getElementById("tutorial-progress").textContent = `${completeCount} / 3 roles`;
     steps.forEach(({ task, element }) => {
       const step = document.getElementById(element);
-      const done = assignments[task] > 0;
+      const done = counts[task] > 0;
       step.classList.toggle("complete", done);
       step.classList.toggle("current", !done && next && next.task === task);
     });
-    document.getElementById("first-hint").hidden = assignments.food > 0;
+    document.getElementById("first-hint").hidden = counts.food > 0;
     document.getElementById("tutorial-message").textContent = complete
       ? "Colony balanced. Start the cycle when you are ready."
       : next.task === "food"
@@ -135,15 +166,30 @@
       if (state.ended) return;
       const task = button.dataset.task;
       const change = Number(button.dataset.change);
-      const assigned = assignments.food + assignments.build + assignments.defend;
-      if (change > 0 && assigned >= population) {
-        showToast("Everyone already has a task.", 1800);
-        return;
+      if (change > 0) {
+        if (!assignWorkerToTask(task)) showToast("Everyone already works this task.", 1800);
+      } else {
+        unassignWorkerFromTask(task);
       }
-      if (change < 0 && assignments[task] === 0) return;
-      assignments[task] += change;
-      updateHud();
     });
+  });
+
+  window.addEventListener("keydown", (event) => {
+    const task = keyBindings[event.key];
+    if (!task) return;
+    event.preventDefault();
+    if (event.repeat || heldInputs.has(event.key)) return;
+    heldInputs.add(event.key);
+    if (state.ended) return;
+    if (!assignWorkerToTask(task)) showToast("Everyone already works this task.", 1800);
+  });
+
+  window.addEventListener("keyup", (event) => {
+    heldInputs.delete(event.key);
+  });
+
+  window.addEventListener("blur", () => {
+    heldInputs.clear();
   });
 
   startButton.addEventListener("click", () => {
@@ -169,11 +215,12 @@
     workObjects.forEach((workObject) => {
       workObject.state = workObject.resetValue;
     });
+    workers.forEach((worker) => {
+      worker.task = null;
+    });
+    heldInputs.clear();
     canvas.style.cursor = "default";
     startButton.disabled = false;
-    assignments.food = 0;
-    assignments.build = 0;
-    assignments.defend = 0;
     document.getElementById("season-label").textContent = "Colony tutorial";
     updateHud();
     showToast("A new colony is ready to organize.", 2000);
@@ -341,6 +388,7 @@
     const w = CANVAS_WIDTH;
     const h = CANVAS_HEIGHT;
     const time = timestamp / 1000;
+    const counts = getAssignmentCounts();
     ctx.clearRect(0, 0, w, h);
 
     const sky = ctx.createLinearGradient(0, 0, 0, 285);
@@ -483,10 +531,10 @@
         drawAnt(x, y, role, time * 3 + i * .9);
       }
     }
-    drawCrew("food", assignments.food, 224, 285, 6, 19, 15);
-    drawCrew("build", assignments.build, 415, 358, 6, 19, 15);
-    drawCrew("defend", assignments.defend, 627, 287, 6, 19, 15);
-    const unassigned = population - assignments.food - assignments.build - assignments.defend;
+    drawCrew("food", counts.food, 224, 285, 6, 19, 15);
+    drawCrew("build", counts.build, 415, 358, 6, 19, 15);
+    drawCrew("defend", counts.defend, 627, 287, 6, 19, 15);
+    const unassigned = workers.filter((worker) => worker.task === null).length;
     drawCrew("idle", unassigned, 432, 455, 8, 15, 13);
 
     if (state.started && state.raiderPulse > 0) {
@@ -527,10 +575,11 @@
 
   function simulate(delta) {
     if (!state.started || state.ended) return;
+    const counts = getAssignmentCounts();
     state.elapsed += delta;
-    state.food += (assignments.food * 4 - population * 1.35) * delta / 20;
-    state.wall = Math.min(100, state.wall + assignments.build * 3 * delta / 20);
-    state.guard = assignments.defend * 2;
+    state.food += (counts.food * 4 - population * 1.35) * delta / 20;
+    state.wall = Math.min(100, state.wall + counts.build * 3 * delta / 20);
+    state.guard = counts.defend * 2;
     state.raiderPulse = Math.max(0, state.raiderPulse - delta);
 
     const nextDay = Math.floor(state.elapsed / 20) + 1;
@@ -578,22 +627,14 @@
     const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
     if (!workObject) return;
     hoveredWorkObjectId = workObject.id;
-    syncWorkObjectStates();
+    syncWorkObjectStates(getAssignmentCounts());
     const task = workObject.task;
-    const assigned = assignments.food + assignments.build + assignments.defend;
-    if (assigned < population) {
-      assignments[task]++;
-    } else {
-      const donor = Object.keys(assignments)
-        .filter((name) => name !== task && assignments[name] > 0)
-        .sort((a, b) => assignments[b] - assignments[a])[0];
-      if (!donor) return;
-      assignments[donor]--;
-      assignments[task]++;
+    if (!assignWorkerToTask(task)) {
+      showToast("Everyone already works this task.", 1800);
+      return;
     }
-    updateHud();
     const labels = { food: "forage", build: "construction", defend: "defense" };
-    showToast(`One ant reassigned to ${labels[task]}.`, 1500);
+    showToast(`One ant assigned to ${labels[task]}.`, 1500);
   });
 
   canvas.addEventListener("pointermove", (event) => {
@@ -603,13 +644,13 @@
     if (nextHoveredId === hoveredWorkObjectId) return;
     hoveredWorkObjectId = nextHoveredId;
     canvas.style.cursor = workObject ? "pointer" : "default";
-    syncWorkObjectStates();
+    syncWorkObjectStates(getAssignmentCounts());
   });
 
   canvas.addEventListener("pointerleave", () => {
     hoveredWorkObjectId = null;
     canvas.style.cursor = "default";
-    syncWorkObjectStates();
+    syncWorkObjectStates(getAssignmentCounts());
   });
 
   function frame(timestamp) {

@@ -23,6 +23,9 @@
       startingFood: 48,
       startingWall: 30,
       waveInterval: 12,
+      constraints: {
+        maxTaskAssignmentsPerWorkerPerRound: 3
+      },
       hazards: [
         { name: "Berry skimmers", pressure: 16, foodPressure: 15, damageScale: 1, color: "#d54f43", route: [[34, 294], [98, 280], [178, 261]] },
         { name: "Tunnel gnawers", pressure: 22, foodPressure: 0, damageScale: .95, color: "#d58b39", route: [[927, 465], [775, 408], [615, 355]] },
@@ -31,7 +34,7 @@
     }
   };
   const population = levelConfigs[1].population;
-  const workers = Array.from({ length: population }, (_, id) => ({ id, task: null }));
+  const workers = Array.from({ length: population }, (_, id) => ({ id, task: null, tasksTakenThisRound: 0 }));
   const keyBindings = { "1": "food", "2": "build", "3": "defend" };
   const taskLabels = { food: "forage", build: "construction", defend: "defense" };
   const heldInputs = new Set();
@@ -100,6 +103,7 @@
     }
   ];
   let hoveredWorkObjectId = null;
+  let selectedWorkerId = null;
 
   function getAssignmentCounts() {
     const counts = { food: 0, build: 0, defend: 0 };
@@ -109,22 +113,84 @@
     return counts;
   }
 
-  function assignWorkerToTask(task) {
-    if (task !== "food" && task !== "build" && task !== "defend") return false;
+  function getWorkerPositions() {
+    const positions = new Map();
+    const formations = [
+      { task: "food", x: 224, y: 285, columns: 6, spacingX: 19, spacingY: 15 },
+      { task: "build", x: 415, y: 358, columns: 6, spacingX: 19, spacingY: 15 },
+      { task: "defend", x: 627, y: 287, columns: 6, spacingX: 19, spacingY: 15 },
+      { task: null, x: 432, y: 455, columns: 8, spacingX: 15, spacingY: 13 }
+    ];
+    formations.forEach((formation) => {
+      workers
+        .filter((worker) => worker.task === formation.task)
+        .forEach((worker, index) => {
+          positions.set(worker.id, {
+            x: formation.x + (index % formation.columns) * formation.spacingX,
+            y: formation.y + Math.floor(index / formation.columns) * formation.spacingY
+          });
+        });
+    });
+    return positions;
+  }
+
+  function getWorkerAt(point) {
+    let closestWorker = null;
+    let closestDistance = 11 * 11;
+    getWorkerPositions().forEach((position, workerId) => {
+      const dx = point.x - position.x;
+      const dy = point.y - position.y;
+      const distance = dx * dx + dy * dy;
+      if (distance <= closestDistance) {
+        closestDistance = distance;
+        closestWorker = workers[workerId];
+      }
+    });
+    return closestWorker;
+  }
+
+  function getWorkerAssignmentLimit() {
+    const constraints = getLevelConfig().constraints;
+    return constraints ? constraints.maxTaskAssignmentsPerWorkerPerRound : Infinity;
+  }
+
+  function assignWorkerToTask(task, targetWorkerId) {
+    if (task !== "food" && task !== "build" && task !== "defend") {
+      return { assigned: false, message: "Choose a valid task." };
+    }
     const counts = getAssignmentCounts();
-    const worker = workers.find((candidate) => candidate.task === null)
+    const selectedWorker = targetWorkerId === null
+      ? null
+      : workers.find((candidate) => candidate.id === targetWorkerId);
+    if (targetWorkerId !== null && !selectedWorker) {
+      return { assigned: false, message: "Select a worker before assigning a task." };
+    }
+    const worker = selectedWorker || workers.find((candidate) => candidate.task === null)
       || workers
         .filter((candidate) => candidate.task !== task)
         .sort((a, b) => counts[b.task] - counts[a.task] || a.id - b.id)[0];
-    if (!worker) return false;
+    if (!worker) return { assigned: false, message: "Everyone already works this task." };
+    if (worker.task === task) {
+      return { assigned: false, message: `Ant ${worker.id + 1} already works this task.` };
+    }
+    const assignmentLimit = getWorkerAssignmentLimit();
+    if (state.level === 2 && worker.tasksTakenThisRound >= assignmentLimit) {
+      return {
+        assigned: false,
+        message: `Ant ${worker.id + 1} has reached the ${assignmentLimit}-task limit this round. Click another ant, then try again.`
+      };
+    }
     worker.task = task;
+    if (state.level === 2) worker.tasksTakenThisRound++;
     updateHud();
-    return true;
+    return { assigned: true };
   }
 
-  function unassignWorkerFromTask(task) {
+  function unassignWorkerFromTask(task, targetWorkerId) {
     if (task !== "food" && task !== "build" && task !== "defend") return false;
-    const worker = workers.slice().reverse().find((candidate) => candidate.task === task);
+    const worker = targetWorkerId === null
+      ? workers.slice().reverse().find((candidate) => candidate.task === task)
+      : workers.find((candidate) => candidate.id === targetWorkerId && candidate.task === task);
     if (!worker) return false;
     worker.task = null;
     updateHud();
@@ -134,7 +200,9 @@
   function queueTaskAction(task, change) {
     const validTask = task === "food" || task === "build" || task === "defend";
     const validChange = change === 1 || change === -1;
-    if (state.ended === false && validTask && validChange) pendingTaskActions.push({ task, change });
+    if (state.ended === false && validTask && validChange) {
+      pendingTaskActions.push({ task, change, workerId: state.level === 2 ? selectedWorkerId : null });
+    }
   }
 
   function showToast(message, duration) {
@@ -143,6 +211,17 @@
     const toast = document.getElementById("toast");
     toast.textContent = message;
     toast.classList.add("visible");
+  }
+
+  function updateWorkerSelectionStatus() {
+    const status = document.getElementById("worker-selection");
+    status.hidden = state.level !== 2;
+    if (state.level !== 2) return;
+    const worker = workers.find((candidate) => candidate.id === selectedWorkerId);
+    const limit = getWorkerAssignmentLimit();
+    status.textContent = worker
+      ? `Ant ${worker.id + 1} selected — ${worker.tasksTakenThisRound}/${limit} task assignments this round.`
+      : "No ant selected. Auto-assignment is active; click an ant to target it.";
   }
 
   function syncWorkObjectStates(counts) {
@@ -179,6 +258,7 @@
     document.getElementById("day-count").textContent = String(displayedCycle);
     syncWorkObjectStates(counts);
     updateTutorial(counts);
+    updateWorkerSelectionStatus();
   }
 
   function updateTutorial(counts) {
@@ -231,8 +311,8 @@
       tutorialTitle.textContent = "Hold the Rootbound tunnels.";
       levelLabel.textContent = "LEVEL 2";
       levelHud.setAttribute("aria-label", "Level 2 hazard waves and elapsed time");
-      levelRule.textContent = "Survive three hazard waves. Rebalance workers between waves; Retry or press R to restart.";
-      phaseHint.textContent = "Watch the colored routes and use 1 / 2 / 3 to shift workers between crews.";
+      levelRule.textContent = `Survive three hazard waves. Each worker can take ${getWorkerAssignmentLimit()} task assignments per round; the limit resets after each wave.`;
+      phaseHint.textContent = "Click an ant to select it, then use 1 / 2 / 3 or a work object to assign it. At the limit, choose another ant.";
       firstHint.hidden = true;
       const currentWave = config.hazards[state.wavesSurvived];
       roleSteps.forEach(({ element }, index) => {

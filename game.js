@@ -525,6 +525,71 @@
       + (dy * dy) / (workObject.shape.radiusY * workObject.shape.radiusY) <= 1;
   }
 
+  function drawHazardPattern(timestamp) {
+    if (state.level !== 2) return;
+    const config = getLevelConfig();
+    const time = timestamp / 1000;
+    config.hazards.forEach((hazard, index) => {
+      const active = state.started && index === state.wavesSurvived;
+      const points = hazard.route;
+      ctx.save();
+      ctx.globalAlpha = active ? .92 : .42;
+      ctx.strokeStyle = hazard.color;
+      ctx.fillStyle = hazard.color;
+      ctx.lineWidth = active ? 4 : 2;
+      ctx.setLineDash(active ? [9, 5] : [5, 7]);
+      ctx.beginPath();
+      ctx.moveTo(points[0][0], points[0][1]);
+      points.slice(1).forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const [startX, startY] = points[0];
+      const [lastX, lastY] = points[points.length - 1];
+      const [beforeX, beforeY] = points[points.length - 2];
+      const angle = Math.atan2(lastY - beforeY, lastX - beforeX);
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(lastX - 11 * Math.cos(angle - .45), lastY - 11 * Math.sin(angle - .45));
+      ctx.lineTo(lastX - 11 * Math.cos(angle + .45), lastY - 11 * Math.sin(angle + .45));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(startX, startY, active ? 11 : 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff8ed";
+      ctx.font = "700 10px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1), startX, startY);
+
+      const labelX = startX > 700 ? startX - 14 : startX + 14;
+      ctx.fillStyle = "#fff8ed";
+      ctx.font = "700 9px Arial, sans-serif";
+      ctx.textAlign = startX > 700 ? "right" : "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.shadowColor = "rgba(45, 37, 31, .75)";
+      ctx.shadowBlur = 4;
+      ctx.fillText(hazard.name.toUpperCase(), labelX, startY - 12);
+      ctx.shadowBlur = 0;
+
+      if (active) {
+        const progress = (state.elapsed % config.waveInterval) / config.waveInterval;
+        const markerX = points[0][0] + (lastX - points[0][0]) * progress;
+        const markerY = points[0][1] + (lastY - points[0][1]) * progress + Math.sin(time * 8) * 3;
+        ctx.beginPath();
+        ctx.arc(markerX, markerY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff6dc";
+        ctx.fill();
+        ctx.strokeStyle = hazard.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
   function drawScene(timestamp) {
     const w = CANVAS_WIDTH;
     const h = CANVAS_HEIGHT;
@@ -660,6 +725,7 @@
     ctx.fillStyle = "#e5efd7";
     ctx.beginPath(); ctx.moveTo(810, 249); ctx.lineTo(818, 253); ctx.lineTo(817, 263); ctx.lineTo(810, 269); ctx.lineTo(803, 263); ctx.lineTo(802, 253); ctx.closePath(); ctx.fill();
 
+    drawHazardPattern(timestamp);
     workObjects.forEach(drawWorkObjectState);
     drawStation(160, "FORAGE", "#c64d3e", "food");
     drawStation(480, "BUILD", "#b98135", "build");
@@ -678,7 +744,7 @@
     const unassigned = workers.filter((worker) => worker.task === null).length;
     drawCrew("idle", unassigned, 432, 455, 8, 15, 13);
 
-    if (state.started && state.raiderPulse > 0) {
+    if (state.level === 1 && state.started && state.raiderPulse > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, state.raiderPulse / 2);
       for (let i = 0; i < 3; i++) {
@@ -701,11 +767,15 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#3e563b";
       ctx.font = "600 25px Georgia, serif";
-      ctx.fillText(state.day > 3 ? "The colony thrives!" : "The nest needs care.", 480, 244);
+      ctx.fillText(state.level === 2
+        ? state.levelComplete ? "Level 2 cleared!" : "The nest needs care."
+        : state.day > 3 ? "The colony thrives!" : "The nest needs care.", 480, 244);
       ctx.fillStyle = "#737d6c";
       ctx.font = "13px Arial, sans-serif";
-      ctx.fillText(state.day > 3 ? "Your crews kept Rootbound safe." : "Balance the crews and try another cycle.", 480, 274);
-      ctx.fillText("Choose Retry to start a fresh tutorial.", 480, 301);
+      ctx.fillText(state.level === 2
+        ? state.endReason
+        : state.day > 3 ? "Your crews kept Rootbound safe." : "Balance the crews and try another cycle.", 480, 274);
+      ctx.fillText(state.level === 2 ? "Choose Retry to restart this challenge." : "Choose Retry to start a fresh tutorial.", 480, 301);
     }
   }
 
@@ -715,7 +785,7 @@
   }
 
   function simulate(delta) {
-    if (!state.levelComplete) state.levelElapsed += delta;
+    if (!state.levelComplete && !state.ended) state.levelElapsed += delta;
     while (pendingTaskActions.length > 0) {
       const action = pendingTaskActions.shift();
       if (action.change === 1) {
@@ -731,6 +801,10 @@
     if (!state.started || state.ended) return;
     const counts = getAssignmentCounts();
     state.elapsed += delta;
+    if (state.level === 2) {
+      simulateLevelTwo(delta, counts);
+      return;
+    }
     state.food += (counts.food * 4 - population * 1.35) * delta / 20;
     state.wall = Math.min(100, state.wall + counts.build * 3 * delta / 20);
     state.guard = counts.defend * 2;
@@ -764,6 +838,52 @@
       startButton.disabled = true;
       document.getElementById("season-label").textContent = "The colony ran out of food";
       showToast("The food chamber is empty.", 3000);
+    }
+  }
+
+  function finishLevelTwo(reason, success) {
+    state.ended = true;
+    state.started = false;
+    state.levelComplete = success;
+    state.endReason = reason;
+    startButton.textContent = success ? "Level 2 complete" : "Level 2 failed";
+    startButton.disabled = true;
+    document.getElementById("season-label").textContent = success ? "Rootbound is secure" : "The colony needs to regroup";
+    showToast(reason, 3000);
+    updateHud();
+  }
+
+  function simulateLevelTwo(delta, counts) {
+    const config = getLevelConfig();
+    state.food += counts.food * 4 * delta / 20 - population * .6 * delta / config.waveInterval;
+    state.wall = Math.min(100, state.wall + counts.build * 3 * delta / 20);
+    state.guard = counts.defend * 2;
+    state.raiderPulse = Math.max(0, state.raiderPulse - delta);
+
+    const reachedWave = Math.floor(state.elapsed / config.waveInterval);
+    while (state.wavesSurvived < reachedWave && state.wavesSurvived < config.hazards.length && !state.ended) {
+      const hazard = config.hazards[state.wavesSurvived];
+      const foodRaid = Math.max(0, hazard.foodPressure - counts.defend * 1.1 - counts.food * 1.5);
+      state.food -= foodRaid;
+      const defense = state.guard + state.wall * .12;
+      const damage = Math.max(0, hazard.pressure - defense) * hazard.damageScale;
+      state.wall = Math.max(0, state.wall - damage);
+      state.raiderPulse = 2.5;
+
+      if (state.food <= 0) {
+        finishLevelTwo(`The ${hazard.name.toLowerCase()} emptied the food stores.`, false);
+      } else if (state.wall <= 0) {
+        finishLevelTwo(`The nest collapsed under the ${hazard.name.toLowerCase()}.`, false);
+      } else {
+        state.wavesSurvived++;
+        if (state.wavesSurvived === config.hazards.length) {
+          finishLevelTwo("Level 2 complete: all three hazard waves were repelled.", true);
+        } else {
+          document.getElementById("season-label").textContent = `${hazard.name} repelled`;
+          showToast(`${hazard.name} repelled. ${state.wavesSurvived} / ${config.hazards.length} waves held.`, 2600);
+          updateHud();
+        }
+      }
     }
   }
 

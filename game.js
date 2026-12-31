@@ -43,6 +43,7 @@
       id: "berry-patch",
       task: "food",
       position: { x: 178, y: 261 },
+      spriteBounds: { x: 139, y: 239, width: 78, height: 44 },
       shape: { type: "ellipse", radiusX: 39, radiusY: 22 },
       state: "idle",
       resetValue: "idle"
@@ -51,6 +52,7 @@
       id: "nest-mouth",
       task: "build",
       position: { x: 480, y: 251 },
+      spriteBounds: { x: 442, y: 231, width: 76, height: 40 },
       shape: { type: "ellipse", radiusX: 38, radiusY: 20 },
       state: "idle",
       resetValue: "idle"
@@ -59,6 +61,7 @@
       id: "lookout-stone",
       task: "defend",
       position: { x: 810, y: 260 },
+      spriteBounds: { x: 786, y: 236, width: 48, height: 48 },
       shape: { type: "circle", radius: 24 },
       state: "idle",
       resetValue: "idle"
@@ -75,6 +78,7 @@
   }
 
   function assignWorkerToTask(task) {
+    if (task !== "food" && task !== "build" && task !== "defend") return false;
     const counts = getAssignmentCounts();
     const worker = workers.find((candidate) => candidate.task === null)
       || workers
@@ -87,6 +91,7 @@
   }
 
   function unassignWorkerFromTask(task) {
+    if (task !== "food" && task !== "build" && task !== "defend") return false;
     const worker = workers.slice().reverse().find((candidate) => candidate.task === task);
     if (!worker) return false;
     worker.task = null;
@@ -95,7 +100,9 @@
   }
 
   function queueTaskAction(task, change) {
-    if (!state.ended) pendingTaskActions.push({ task, change });
+    const validTask = task === "food" || task === "build" || task === "defend";
+    const validChange = change === 1 || change === -1;
+    if (state.ended === false && validTask && validChange) pendingTaskActions.push({ task, change });
   }
 
   function showToast(message, duration) {
@@ -377,6 +384,12 @@
   }
 
   function containsPoint(workObject, point) {
+    const bounds = workObject.spriteBounds;
+    const insideBounds = point.x >= bounds.x
+      && point.x < bounds.x + bounds.width
+      && point.y >= bounds.y
+      && point.y < bounds.y + bounds.height;
+    if (!insideBounds) return false;
     const dx = point.x - workObject.position.x;
     const dy = point.y - workObject.position.y;
     if (workObject.shape.type === "circle") {
@@ -578,13 +591,13 @@
   function simulate(delta) {
     while (pendingTaskActions.length > 0) {
       const action = pendingTaskActions.shift();
-      if (action.change > 0) {
+      if (action.change === 1) {
         if (assignWorkerToTask(action.task)) {
           showToast(`One ant assigned to ${taskLabels[action.task]}.`, 1500);
         } else {
           showToast("Everyone already works this task.", 1800);
         }
-      } else {
+      } else if (action.change === -1) {
         if (unassignWorkerFromTask(action.task)) showToast(`One ant released from ${taskLabels[action.task]}.`, 1500);
       }
     }
@@ -636,7 +649,7 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (state.ended) return;
+    if (state.ended !== false) return;
     const point = pointerToCanvas(event);
     const workObject = workObjects.find((candidate) => containsPoint(candidate, point));
     if (!workObject) return;

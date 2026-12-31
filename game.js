@@ -11,6 +11,7 @@
   const workers = Array.from({ length: population }, (_, id) => ({ id, task: null }));
   const keyBindings = { "1": "food", "2": "build", "3": "defend" };
   const heldInputs = new Set();
+  const pendingTaskActions = [];
   const state = {
     started: false,
     ended: false,
@@ -92,6 +93,10 @@
     return true;
   }
 
+  function queueTaskAction(task, change) {
+    if (!state.ended) pendingTaskActions.push({ task, change });
+  }
+
   function showToast(message, duration) {
     state.toastMessage = message;
     state.toastUntil = performance.now() + duration;
@@ -166,11 +171,7 @@
       if (state.ended) return;
       const task = button.dataset.task;
       const change = Number(button.dataset.change);
-      if (change > 0) {
-        if (!assignWorkerToTask(task)) showToast("Everyone already works this task.", 1800);
-      } else {
-        unassignWorkerFromTask(task);
-      }
+      queueTaskAction(task, change);
     });
   });
 
@@ -180,8 +181,7 @@
     event.preventDefault();
     if (event.repeat || heldInputs.has(event.key)) return;
     heldInputs.add(event.key);
-    if (state.ended) return;
-    if (!assignWorkerToTask(task)) showToast("Everyone already works this task.", 1800);
+    queueTaskAction(task, 1);
   });
 
   window.addEventListener("keyup", (event) => {
@@ -211,6 +211,7 @@
     state.wall = 20;
     state.guard = 0;
     state.raiderPulse = 0;
+    pendingTaskActions.length = 0;
     hoveredWorkObjectId = null;
     workObjects.forEach((workObject) => {
       workObject.state = workObject.resetValue;
@@ -574,6 +575,20 @@
   }
 
   function simulate(delta) {
+    while (pendingTaskActions.length > 0) {
+      const action = pendingTaskActions.shift();
+      if (action.change > 0) {
+        const labels = { food: "forage", build: "construction", defend: "defense" };
+        if (assignWorkerToTask(action.task)) {
+          showToast(`One ant assigned to ${labels[action.task]}.`, 1500);
+        } else {
+          showToast("Everyone already works this task.", 1800);
+        }
+      } else {
+        const labels = { food: "forage", build: "construction", defend: "defense" };
+        if (unassignWorkerFromTask(action.task)) showToast(`One ant released from ${labels[action.task]}.`, 1500);
+      }
+    }
     if (!state.started || state.ended) return;
     const counts = getAssignmentCounts();
     state.elapsed += delta;
@@ -628,13 +643,7 @@
     if (!workObject) return;
     hoveredWorkObjectId = workObject.id;
     syncWorkObjectStates(getAssignmentCounts());
-    const task = workObject.task;
-    if (!assignWorkerToTask(task)) {
-      showToast("Everyone already works this task.", 1800);
-      return;
-    }
-    const labels = { food: "forage", build: "construction", defend: "defense" };
-    showToast(`One ant assigned to ${labels[task]}.`, 1500);
+    queueTaskAction(workObject.task, 1);
   });
 
   canvas.addEventListener("pointermove", (event) => {

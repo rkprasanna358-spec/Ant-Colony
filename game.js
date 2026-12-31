@@ -10,6 +10,7 @@
   const population = 12;
   const workers = Array.from({ length: population }, (_, id) => ({ id, task: null }));
   const keyBindings = { "1": "food", "2": "build", "3": "defend" };
+  const taskLabels = { food: "forage", build: "construction", defend: "defense" };
   const heldInputs = new Set();
   const pendingTaskActions = [];
   const state = {
@@ -578,15 +579,13 @@
     while (pendingTaskActions.length > 0) {
       const action = pendingTaskActions.shift();
       if (action.change > 0) {
-        const labels = { food: "forage", build: "construction", defend: "defense" };
         if (assignWorkerToTask(action.task)) {
-          showToast(`One ant assigned to ${labels[action.task]}.`, 1500);
+          showToast(`One ant assigned to ${taskLabels[action.task]}.`, 1500);
         } else {
           showToast("Everyone already works this task.", 1800);
         }
       } else {
-        const labels = { food: "forage", build: "construction", defend: "defense" };
-        if (unassignWorkerFromTask(action.task)) showToast(`One ant released from ${labels[action.task]}.`, 1500);
+        if (unassignWorkerFromTask(action.task)) showToast(`One ant released from ${taskLabels[action.task]}.`, 1500);
       }
     }
     if (!state.started || state.ended) return;
